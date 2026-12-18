@@ -71,7 +71,7 @@ export const KEYS = [
     "key/right",
     "key/up",
     "key/down",
-    "key/shift"
+    "key/shift",
 ] as const satisfies `key/${string}`[];
 
 export type Key = (typeof KEYS)[number];

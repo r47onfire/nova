@@ -10,7 +10,7 @@ export async function build(options: BuildConfig) {
         ...options,
         plugins: [
             glslPlugin({ minify: options.minify }),
-            ...(options.plugins ?? [])
-        ]
+            ...(options.plugins ?? []),
+        ],
     });
 }

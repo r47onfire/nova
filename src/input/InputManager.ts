@@ -11,45 +11,68 @@ import { MouseButtonSource } from "./sources/MouseButtonSource";
 import { MouseMoveSource } from "./sources/MouseMoveSource";
 import { ScrollSource } from "./sources/ScrollSource";
 import { TouchSource, TouchSourceOptions } from "./sources/TouchSource";
-import { ButtonCombo, Input, InputID, InputSourceSemanticType, VirtualDirectionalInput } from "./types/bindingTypes";
+import {
+    ButtonCombo,
+    Input,
+    InputID,
+    InputSourceSemanticType,
+    VirtualDirectionalInput,
+} from "./types/bindingTypes";
 
-export interface InputManagerOptions<TButton extends InputID, TStick extends InputID, TPointer extends InputID> extends TouchSourceOptions, GamepadOptions {
+export interface InputManagerOptions<
+    TButton extends InputID,
+    TStick extends InputID,
+    TPointer extends InputID,
+>
+    extends TouchSourceOptions, GamepadOptions {
     buttons?: Record<TButton, ButtonCombo[]>;
     sticks?: Record<TStick, (Input | VirtualDirectionalInput<TButton>)[]>;
     pointers?: Record<TPointer, Input[]>;
 }
 
-export interface InputEvents<TButton extends InputID, TStick extends InputID, TPointer extends InputID> {
+export interface InputEvents<
+    TButton extends InputID,
+    TStick extends InputID,
+    TPointer extends InputID,
+> {
     /** Runs once when the button is pressed */
     buttondown: [TButton, void];
     /** Runs once when the button is released */
     buttonup: [TButton, void];
-    /** Runs every frame while the button is pressed, called with the analog value, which will be strictly > 0 */
+    /**
+     * Runs every frame while the button is pressed, called with the analog
+     * value, which will be strictly > 0
+     */
     buttonheld: [TButton, number];
     /** Runs every frame, with the clamped input motion vector */
     inputdelta: [TStick, Vec2];
-    /** Runs every frame that the pointer moved, with the screen-space pointed to position */
+    /**
+     * Runs every frame that the pointer moved, with the screen-space pointed to
+     * position
+     */
     inputpoint: [TPointer, Vec2];
     /** Runs when a text input key is pressed */
     inputkey: string;
     /** Runs with the index of the gamepad that was connected */
     gamepadconnected: number;
     /** Runs with the index of the gamepad that was disconnected */
-    gamepaddisconnected:  number;
-};
+    gamepaddisconnected: number;
+}
 
 /**
  * Handles getting input from all sources and firing input events
  *
  * (e.g. key events, mouse events, gamepad events)
  */
-export class InputManager<TButton extends InputID, TStick extends InputID, TPointer extends InputID> {
-    #buttons = new ButtonDetector<TButton>;
-    #directional = new DirectionalInputMerger<TButton, TStick, TPointer>;
+export class InputManager<
+    TButton extends InputID,
+    TStick extends InputID,
+    TPointer extends InputID,
+> {
+    #buttons = new ButtonDetector<TButton>();
+    #directional = new DirectionalInputMerger<TButton, TStick, TPointer>();
     #game: Nova;
-    /**
-     * key is keyboard, mouse, gamepad, touch, etc
-     */
+    /** Key is keyboard, mouse, gamepad, touch, etc */
     #sources: InputSource[];
     lastInputSrc: InputSourceSemanticType | undefined;
     constructor(
@@ -61,19 +84,23 @@ export class InputManager<TButton extends InputID, TStick extends InputID, TPoin
         var i: number;
         const { buttons, sticks, pointers } = options;
         if (buttons) {
-            const buttonNames = keys(this.#buttonBindings = buttons) as TButton[];
+            const buttonNames = keys(
+                (this.#buttonBindings = buttons),
+            ) as TButton[];
             for (i = 0; i < buttonNames.length; i++) {
                 this.bindBtn(buttonNames[i]!, buttons[buttonNames[i]!]);
             }
         }
         if (sticks) {
-            const stickNames = keys(this.#dirBindings = sticks) as TStick[];
+            const stickNames = keys((this.#dirBindings = sticks)) as TStick[];
             for (i = 0; i < stickNames.length; i++) {
                 this.bindDir(stickNames[i]!, sticks[stickNames[i]!]);
             }
         }
         if (pointers) {
-            const pointerNames = keys(this.#posBindings = pointers) as TPointer[];
+            const pointerNames = keys(
+                (this.#posBindings = pointers),
+            ) as TPointer[];
             for (i = 0; i < pointerNames.length; i++) {
                 this.bindPos(pointerNames[i]!, pointers[pointerNames[i]!]);
             }
@@ -98,8 +125,13 @@ export class InputManager<TButton extends InputID, TStick extends InputID, TPoin
     getBtnValue(button: TButton) {
         return this.#buttons.values.get(button) ?? 0;
     }
-    #dirBindings: Partial<Record<TStick, (Input | VirtualDirectionalInput<TButton>)[]>> = {};
-    bindDir(stick: TStick, binding: (Input | VirtualDirectionalInput<TButton>)[]) {
+    #dirBindings: Partial<
+        Record<TStick, (Input | VirtualDirectionalInput<TButton>)[]>
+    > = {};
+    bindDir(
+        stick: TStick,
+        binding: (Input | VirtualDirectionalInput<TButton>)[],
+    ) {
         this.#directional.bindDir(stick, binding);
         this.#dirBindings[stick] = binding;
     }

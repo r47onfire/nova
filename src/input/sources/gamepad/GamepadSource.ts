@@ -1,11 +1,24 @@
 import { keys } from "lib0/object";
 import Nova from "../../..";
-import { GAMEPAD_ABS, GAMEPAD_BUTTONS, GAMEPAD_STICKS, GamepadButton, GamepadStick } from "../../types/Gamepad";
+import {
+    GAMEPAD_ABS,
+    GAMEPAD_BUTTONS,
+    GAMEPAD_STICKS,
+    GamepadButton,
+    GamepadStick,
+} from "../../types/Gamepad";
 import { EventList, HTMLEventInputSource } from "../HTMLEventInputSource";
 import { InputEventEntry, InputType } from "../InputSource";
 import { WrappedGamepad } from "./WrappedGamepad";
 
-type Strip<P extends string, S extends string> = S extends `${P}${infer U}:${number}` ? U : S extends `${P}${infer U}` ? U : never;
+type Strip<
+    P extends string,
+    S extends string,
+> = S extends `${P}${infer U}:${number}`
+    ? U
+    : S extends `${P}${infer U}`
+      ? U
+      : never;
 
 export enum GamepadType {
     UNKNOWN,
@@ -22,7 +35,9 @@ export type GamepadMapping = {
     name: string;
     type: GamepadType;
     buttons: Record<number, Strip<"gamepad/", GamepadButton>>;
-    sticks: Partial<Record<Strip<"gamepad/", GamepadStick>, { x: number; y: number }>>;
+    sticks: Partial<
+        Record<Strip<"gamepad/", GamepadStick>, { x: number; y: number }>
+    >;
 };
 
 export interface GamepadOptions {
@@ -40,11 +55,11 @@ export class GamepadSource extends HTMLEventInputSource {
         this.#options = options;
         this.bind();
     }
-    poll(): { [T in InputType]: InputEventEntry<T>[]; } {
+    poll(): { [T in InputType]: InputEventEntry<T>[] } {
         const out: { [T in InputType]: InputEventEntry<T>[] } = {
             [InputType.SCALAR]: [],
             [InputType.DIRECTION]: [],
-            [InputType.POINTER]: []
+            [InputType.POINTER]: [],
         };
         const allGamepads = navigator.getGamepads();
         var i;
@@ -63,14 +78,29 @@ export class GamepadSource extends HTMLEventInputSource {
                 [InputType.DIRECTION]: directionalEvents,
                 [InputType.POINTER]: pointerEvents,
             } = this.#gamepads[index]!.poll();
-            pushAllWithAndWithoutIndex(index, out[InputType.SCALAR], buttonEvents);
-            pushAllWithAndWithoutIndex(index, out[InputType.DIRECTION], directionalEvents);
-            pushAllWithAndWithoutIndex(index, out[InputType.POINTER], pointerEvents);
+            pushAllWithAndWithoutIndex(
+                index,
+                out[InputType.SCALAR],
+                buttonEvents,
+            );
+            pushAllWithAndWithoutIndex(
+                index,
+                out[InputType.DIRECTION],
+                directionalEvents,
+            );
+            pushAllWithAndWithoutIndex(
+                index,
+                out[InputType.POINTER],
+                pointerEvents,
+            );
         }
         return out;
     }
     #connectGamepad(gamepad: Gamepad) {
-        this.#gamepads[gamepad.index] = new WrappedGamepad(gamepad, this.#options);
+        this.#gamepads[gamepad.index] = new WrappedGamepad(
+            gamepad,
+            this.#options,
+        );
         this.#game.emit("gamepadconnected", gamepad.index);
     }
     #disconnectGamepad(gamepad: Gamepad) {
@@ -78,25 +108,29 @@ export class GamepadSource extends HTMLEventInputSource {
         this.#game.emit("gamepaddisconnected", gamepad.index);
     }
     winEv: EventList<WindowEventMap> = {
-        gamepadconnected: e => {
+        gamepadconnected: (e) => {
             this.#connectGamepad(e.gamepad);
         },
-        gamepaddisconnected: e => {
+        gamepaddisconnected: (e) => {
             this.#disconnectGamepad(e.gamepad);
-        }
-    }
+        },
+    };
     options = {
         [InputType.SCALAR]: GAMEPAD_BUTTONS,
         [InputType.DIRECTION]: GAMEPAD_STICKS,
         [InputType.POINTER]: GAMEPAD_ABS,
-    }
+    };
 }
 
-const pushAllWithAndWithoutIndex = <T extends InputEventEntry<any>>(index: number, target: T[], source: T[]) => {
+const pushAllWithAndWithoutIndex = <T extends InputEventEntry<any>>(
+    index: number,
+    target: T[],
+    source: T[],
+) => {
     for (var i = 0; i < source.length; i++) {
         const entry = source[i]!;
         const { 0: type, 1: name, 2: value, 3: aux } = entry;
         target.push(entry);
         target.push([type, `${name}:${index}`, value, aux] as any);
     }
-}
+};

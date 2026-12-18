@@ -7,8 +7,15 @@ export const SCRATCH_POINT = new Vec2();
 // TODO: move to game-math
 export const deepEqual = <T>(a: T, b: T): boolean => {
     if (a === b) return true;
-    if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-    if (isArray(a) && isArray(b)) return a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
+    if (
+        typeof a !== "object" ||
+        typeof b !== "object" ||
+        a === null ||
+        b === null
+    )
+        return false;
+    if (isArray(a) && isArray(b))
+        return a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
     if (isArray(a) !== isArray(b)) return false;
 
     const keysA = keys(a);
@@ -20,4 +27,4 @@ export const deepEqual = <T>(a: T, b: T): boolean => {
         if (!deepEqual((<any>a)[key], (<any>b)[key])) return false;
     }
     return true;
-}
+};

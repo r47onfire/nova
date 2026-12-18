@@ -17,7 +17,7 @@ export const GAMEPAD_BUTTONS = [
     "gamepad/dpad-left",
     "gamepad/home",
     "gamepad/capture",
-    "gamepad/touchpad"
+    "gamepad/touchpad",
 ] as const satisfies `gamepad/${string}`[];
 
 export const GAMEPAD_STICKS = [
@@ -35,4 +35,6 @@ export const GAMEPAD_ABS = [
 type OrWithIndex<T extends string> = T | `${T}:${number}`;
 
 export type GamepadButton = OrWithIndex<(typeof GAMEPAD_BUTTONS)[number]>;
-export type GamepadStick = OrWithIndex<(typeof GAMEPAD_STICKS)[number] | (typeof GAMEPAD_ABS)[number]>;
+export type GamepadStick = OrWithIndex<
+    (typeof GAMEPAD_STICKS)[number] | (typeof GAMEPAD_ABS)[number]
+>;

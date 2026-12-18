@@ -11,9 +11,9 @@ export type InputEventEntry<T extends InputType> = [
     semanticType: InputSourceSemanticType | undefined,
     name: Input,
     value: {
-        [InputType.SCALAR]: number,
-        [InputType.DIRECTION]: Vec2,
-        [InputType.POINTER]: Vec2,
+        [InputType.SCALAR]: number;
+        [InputType.DIRECTION]: Vec2;
+        [InputType.POINTER]: Vec2;
     }[T],
     aux?: string,
 ];

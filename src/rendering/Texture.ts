@@ -17,7 +17,13 @@ export class Texture {
     readonly width: number;
     readonly height: number;
 
-    constructor(renderer: Renderer, w: number, h: number, filter: TexFilter = renderer.defTexFilter, wrapMode: TexWrapMode = TexWrapMode.CLAMP) {
+    constructor(
+        renderer: Renderer,
+        w: number,
+        h: number,
+        filter: TexFilter = renderer.defTexFilter,
+        wrapMode: TexWrapMode = TexWrapMode.CLAMP,
+    ) {
         this.#renderer = renderer;
 
         const gl = renderer.gl;
@@ -33,7 +39,20 @@ export class Texture {
         this.width = w;
         this.height = h;
 
-        const { LINEAR, NEAREST, REPEAT, CLAMP_TO_EDGE, TEXTURE_2D, RGBA, UNSIGNED_BYTE, TEXTURE_MIN_FILTER, TEXTURE_MAG_FILTER, TEXTURE_WRAP_S, TEXTURE_WRAP_T, UNPACK_PREMULTIPLY_ALPHA_WEBGL } = gl;
+        const {
+            LINEAR,
+            NEAREST,
+            REPEAT,
+            CLAMP_TO_EDGE,
+            TEXTURE_2D,
+            RGBA,
+            UNSIGNED_BYTE,
+            TEXTURE_MIN_FILTER,
+            TEXTURE_MAG_FILTER,
+            TEXTURE_WRAP_S,
+            TEXTURE_WRAP_T,
+            UNPACK_PREMULTIPLY_ALPHA_WEBGL,
+        } = gl;
 
         const nFilter = {
             [TexFilter.LINEAR]: LINEAR,
@@ -73,9 +92,15 @@ export class Texture {
         renderer: Renderer,
         img: ImageSource,
         filter?: TexFilter,
-        wrapMode?: TexWrapMode
+        wrapMode?: TexWrapMode,
     ): Texture {
-        const tex = new Texture(renderer, img.width, img.height, filter, wrapMode);
+        const tex = new Texture(
+            renderer,
+            img.width,
+            img.height,
+            filter,
+            wrapMode,
+        );
         tex.update(img);
         tex.src = img;
         return tex;
@@ -104,7 +129,10 @@ export class Texture {
         this.#renderer.pop(StackKind.TEXTURE_2D);
     }
 
-    /** Frees up texture memory. Call this once the texture is no longer being used to avoid memory leaks. */
+    /**
+     * Frees up texture memory. Call this once the texture is no longer being
+     * used to avoid memory leaks.
+     */
     free() {
         this.#renderer.gl.deleteTexture(this.glTex);
     }

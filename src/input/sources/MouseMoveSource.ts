@@ -14,15 +14,21 @@ export class MouseMoveSource extends QueuedHTMLEventInputSource {
     }
     canvasEv: EventList<HTMLElementEventMap> = {
         mousemove: ({ offsetX, offsetY, movementX, movementY }) => {
-            const mousePos = this.#renderer.canvasToScreen(new Vec2(offsetX, offsetY));
+            const mousePos = this.#renderer.canvasToScreen(
+                new Vec2(offsetX, offsetY),
+            );
             const mouseDeltaPos = new Vec2(movementX, movementY);
             this.queue(InputType.POINTER, ["mouse", "mouse/pos", mousePos]);
-            this.queue(InputType.DIRECTION, ["mouse", "mouse/delta", mouseDeltaPos]);
-        }
-    }
+            this.queue(InputType.DIRECTION, [
+                "mouse",
+                "mouse/delta",
+                mouseDeltaPos,
+            ]);
+        },
+    };
     options = {
         [InputType.SCALAR]: [],
         [InputType.DIRECTION]: MOUSE_REL_MOVE,
         [InputType.POINTER]: MOUSE_ABS,
-    }
+    };
 }

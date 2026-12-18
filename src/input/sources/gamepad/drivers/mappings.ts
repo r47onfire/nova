@@ -1,7 +1,6 @@
 import { GamepadMapping, GamepadType } from "../GamepadSource";
 import { HIDAssignedNumber } from "./HIDNumbers";
 
-
 export const DEFAULT_MAPPING: GamepadMapping = {
     vidPid: [0],
     names: [],
@@ -24,12 +23,12 @@ export const DEFAULT_MAPPING: GamepadMapping = {
         13: "dpad-down",
         14: "dpad-left",
         15: "dpad-right",
-        16: "home"
+        16: "home",
     },
     sticks: {
         left: { x: 0, y: 1 },
-        right: { x: 2, y: 3 }
-    }
+        right: { x: 2, y: 3 },
+    },
 };
 
 export const DUALSENSE_MAPPING: GamepadMapping = {
@@ -39,22 +38,25 @@ export const DUALSENSE_MAPPING: GamepadMapping = {
     name: "DualSense",
     buttons: {
         ...DEFAULT_MAPPING.buttons,
-        17: "touchpad"
+        17: "touchpad",
     },
-    sticks: DEFAULT_MAPPING.sticks
-}
+    sticks: DEFAULT_MAPPING.sticks,
+};
 
 export const KNOWN_NON_DEFAULT_MAPPINGS: GamepadMapping[] = [
     {
-        vidPid: [HIDAssignedNumber.VID_NINTENDO, [HIDAssignedNumber.PID_JOYCON_BOTH]],
+        vidPid: [
+            HIDAssignedNumber.VID_NINTENDO,
+            [HIDAssignedNumber.PID_JOYCON_BOTH],
+        ],
         names: ["joy-con l+r"],
         type: GamepadType.NINTENDO,
         name: "Joy-Con (L+R)",
         buttons: {
             ...DEFAULT_MAPPING.buttons,
-            17: "capture"
+            17: "capture",
         },
-        sticks: DEFAULT_MAPPING.sticks
+        sticks: DEFAULT_MAPPING.sticks,
     },
     {
         vidPid: [HIDAssignedNumber.VID_MICROSOFT],
@@ -62,23 +64,34 @@ export const KNOWN_NON_DEFAULT_MAPPINGS: GamepadMapping[] = [
         type: GamepadType.XBOX,
         name: "Xbox Controller",
         buttons: DEFAULT_MAPPING.buttons,
-        sticks: DEFAULT_MAPPING.sticks
+        sticks: DEFAULT_MAPPING.sticks,
     },
     {
-        vidPid: [HIDAssignedNumber.VID_VALVE, [HIDAssignedNumber.PID_STEAM_DECK_EMBEDDED]],
+        vidPid: [
+            HIDAssignedNumber.VID_VALVE,
+            [HIDAssignedNumber.PID_STEAM_DECK_EMBEDDED],
+        ],
         names: ["steam"],
         type: GamepadType.STEAM,
         name: "Steam Deck",
         buttons: DEFAULT_MAPPING.buttons, // ???? there is probably more!
-        sticks: DEFAULT_MAPPING.sticks
+        sticks: DEFAULT_MAPPING.sticks,
     },
     {
-        vidPid: [HIDAssignedNumber.VID_VALVE, [HIDAssignedNumber.PID_STEAM_CONTROLLER_2026_BLUETOOTH, HIDAssignedNumber.PID_STEAM_CONTROLLER_2026_PUCK, HIDAssignedNumber.PID_STEAM_CONTROLLER_2026_USB, HIDAssignedNumber.PID_STEAM_CONTROLLER_2026_NEREID]],
+        vidPid: [
+            HIDAssignedNumber.VID_VALVE,
+            [
+                HIDAssignedNumber.PID_STEAM_CONTROLLER_2026_BLUETOOTH,
+                HIDAssignedNumber.PID_STEAM_CONTROLLER_2026_PUCK,
+                HIDAssignedNumber.PID_STEAM_CONTROLLER_2026_USB,
+                HIDAssignedNumber.PID_STEAM_CONTROLLER_2026_NEREID,
+            ],
+        ],
         names: ["steam"],
         type: GamepadType.STEAM,
         name: "Steam Controller (2026)",
         buttons: DEFAULT_MAPPING.buttons, // ???? there is probably more!
-        sticks: DEFAULT_MAPPING.sticks
+        sticks: DEFAULT_MAPPING.sticks,
     },
     {
         vidPid: [HIDAssignedNumber.VID_VALVE],
@@ -86,21 +99,27 @@ export const KNOWN_NON_DEFAULT_MAPPINGS: GamepadMapping[] = [
         type: GamepadType.STEAM,
         name: "Steam Controller",
         buttons: DEFAULT_MAPPING.buttons, // ???? there is probably more!
-        sticks: DEFAULT_MAPPING.sticks
+        sticks: DEFAULT_MAPPING.sticks,
     },
     {
-        vidPid: [HIDAssignedNumber.VID_NINTENDO, [HIDAssignedNumber.PID_SWITCH_PRO_CONTROLLER]],
+        vidPid: [
+            HIDAssignedNumber.VID_NINTENDO,
+            [HIDAssignedNumber.PID_SWITCH_PRO_CONTROLLER],
+        ],
         names: ["pro controller"],
         type: GamepadType.NINTENDO,
         name: "Switch Pro Controller",
         buttons: {
             ...DEFAULT_MAPPING.buttons,
-            17: "capture"
+            17: "capture",
         },
-        sticks: DEFAULT_MAPPING.sticks
+        sticks: DEFAULT_MAPPING.sticks,
     },
     {
-        vidPid: [HIDAssignedNumber.VID_SONY, [HIDAssignedNumber.PID_DUALSENSE_EDGE]],
+        vidPid: [
+            HIDAssignedNumber.VID_SONY,
+            [HIDAssignedNumber.PID_DUALSENSE_EDGE],
+        ],
         names: ["dualsense edge"],
         type: GamepadType.PS5,
         name: "DualSense Edge",
@@ -109,22 +128,31 @@ export const KNOWN_NON_DEFAULT_MAPPINGS: GamepadMapping[] = [
             17: "touchpad",
             // ??? there may be more?
         },
-        sticks: DEFAULT_MAPPING.sticks
+        sticks: DEFAULT_MAPPING.sticks,
     },
     DUALSENSE_MAPPING,
     {
-        vidPid: [HIDAssignedNumber.VID_SONY, [HIDAssignedNumber.PID_DUALSHOCK_4_A, HIDAssignedNumber.PID_DUALSHOCK_4_B]],
+        vidPid: [
+            HIDAssignedNumber.VID_SONY,
+            [
+                HIDAssignedNumber.PID_DUALSHOCK_4_A,
+                HIDAssignedNumber.PID_DUALSHOCK_4_B,
+            ],
+        ],
         names: [],
         type: GamepadType.PS4,
         name: "DualShock 4",
         buttons: {
             ...DEFAULT_MAPPING.buttons,
-            17: "touchpad"
+            17: "touchpad",
         },
-        sticks: DEFAULT_MAPPING.sticks
+        sticks: DEFAULT_MAPPING.sticks,
     },
     {
-        vidPid: [HIDAssignedNumber.VID_NINTENDO, [HIDAssignedNumber.PID_LEFT_JOYCON]],
+        vidPid: [
+            HIDAssignedNumber.VID_NINTENDO,
+            [HIDAssignedNumber.PID_LEFT_JOYCON],
+        ],
         names: ["joy-con (l)"],
         type: GamepadType.NINTENDO,
         name: "Joy-Con (L)",
@@ -137,14 +165,17 @@ export const KNOWN_NON_DEFAULT_MAPPINGS: GamepadMapping[] = [
             5: "rshoulder",
             9: "select",
             10: "lstick",
-            16: "start"
+            16: "start",
         },
         sticks: {
-            left: { x: 0, y: 1 }
-        }
+            left: { x: 0, y: 1 },
+        },
     },
     {
-        vidPid: [HIDAssignedNumber.VID_NINTENDO, [HIDAssignedNumber.PID_RIGHT_JOYCON]],
+        vidPid: [
+            HIDAssignedNumber.VID_NINTENDO,
+            [HIDAssignedNumber.PID_RIGHT_JOYCON],
+        ],
         names: ["joy-con (r)"],
         type: GamepadType.NINTENDO,
         name: "Joy-Con (R)",
@@ -157,10 +188,10 @@ export const KNOWN_NON_DEFAULT_MAPPINGS: GamepadMapping[] = [
             5: "rshoulder",
             9: "start",
             10: "lstick",
-            16: "select"
+            16: "select",
         },
         sticks: {
-            left: { x: 0, y: 1 }
-        }
+            left: { x: 0, y: 1 },
+        },
     },
 ];

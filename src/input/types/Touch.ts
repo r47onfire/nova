@@ -16,5 +16,6 @@ export const TOUCH_DOWN = [
     "touch/tap2",
 ] as const satisfies `touch/${string}`[];
 
-export type TouchPosInput = (typeof TOUCH_POS)[number] | (typeof TOUCH_DELTA)[number];
+export type TouchPosInput =
+    (typeof TOUCH_POS)[number] | (typeof TOUCH_DELTA)[number];
 export type TouchInput = (typeof TOUCH_DOWN)[number];

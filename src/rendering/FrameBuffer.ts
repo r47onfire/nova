@@ -24,8 +24,20 @@ export class FrameBuffer {
         this.#glRenderbuffer = renderBuffer;
 
         this.bind();
-        const { RENDERBUFFER, FRAMEBUFFER, DEPTH_STENCIL, COLOR_ATTACHMENT0, TEXTURE_2D, DEPTH_STENCIL_ATTACHMENT } = gl;
-        gl.renderbufferStorage(RENDERBUFFER, DEPTH_STENCIL, tex.width, tex.height);
+        const {
+            RENDERBUFFER,
+            FRAMEBUFFER,
+            DEPTH_STENCIL,
+            COLOR_ATTACHMENT0,
+            TEXTURE_2D,
+            DEPTH_STENCIL_ATTACHMENT,
+        } = gl;
+        gl.renderbufferStorage(
+            RENDERBUFFER,
+            DEPTH_STENCIL,
+            tex.width,
+            tex.height,
+        );
         gl.framebufferTexture2D(
             FRAMEBUFFER,
             COLOR_ATTACHMENT0,
@@ -67,7 +79,7 @@ export class FrameBuffer {
         // flip vertically, because webgl is weird
         const bytesPerRow = this.width * 4;
         const temp = new Uint8Array(bytesPerRow);
-        for (let y = 0; y < (this.height / 2 | 0); y++) {
+        for (let y = 0; y < ((this.height / 2) | 0); y++) {
             const topOffset = y * bytesPerRow;
             const bottomOffset = (this.height - y - 1) * bytesPerRow;
             temp.set(data.subarray(topOffset, topOffset + bytesPerRow));
@@ -107,7 +119,12 @@ export class FrameBuffer {
     bind() {
         this.#renderer.push(StackKind.FRAME_BUFFER, this.#glFramebuffer);
         this.#renderer.push(StackKind.RENDER_BUFFER, this.#glRenderbuffer);
-        this.#renderer.push(StackKind.VIEWPORT, { x: 0, y: 0, w: this.width, h: this.height });
+        this.#renderer.push(StackKind.VIEWPORT, {
+            x: 0,
+            y: 0,
+            w: this.width,
+            h: this.height,
+        });
     }
 
     unbind() {

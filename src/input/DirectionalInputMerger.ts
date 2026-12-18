@@ -2,15 +2,25 @@ import { V2_ZERO, Vec2, Vec2_set } from "@r47onfire/game-math";
 import { isString } from "lib0/function";
 import { Input, InputID, VirtualDirectionalInput } from "./types/bindingTypes";
 
-export class DirectionalInputMerger<TButton extends InputID, TStick extends InputID, TPointer extends InputID> {
+export class DirectionalInputMerger<
+    TButton extends InputID,
+    TStick extends InputID,
+    TPointer extends InputID,
+> {
     #vdiStates = new Map<TStick, Required<VirtualDirectionalInput<number>>>();
     #vdiMap = new Map<TButton, [TStick, keyof VirtualDirectionalInput<any>]>();
     #posBindings = new Map<Input, TPointer>();
     #dirBindings = new Map<Input, TStick>();
-    #curDirBindings = new Map<TStick, (Input | VirtualDirectionalInput<TButton>)[]>();
+    #curDirBindings = new Map<
+        TStick,
+        (Input | VirtualDirectionalInput<TButton>)[]
+    >();
     #curPosBindings = new Map<TPointer, Input[]>();
-    bindDir(stick: TStick, bindings: (Input | VirtualDirectionalInput<TButton>)[]) {
-        this.deltas.set(stick, new Vec2);
+    bindDir(
+        stick: TStick,
+        bindings: (Input | VirtualDirectionalInput<TButton>)[],
+    ) {
+        this.deltas.set(stick, new Vec2());
         const oldBindings = this.#curDirBindings.get(stick);
         if (oldBindings) {
             for (var binding of oldBindings) {
@@ -30,16 +40,24 @@ export class DirectionalInputMerger<TButton extends InputID, TStick extends Inpu
             if (isString(binding)) {
                 this.#dirBindings.set(binding, stick);
             } else {
-                this.#vdiStates.set(stick, { up: 0, down: 0, left: 0, right: 0 });
+                this.#vdiStates.set(stick, {
+                    up: 0,
+                    down: 0,
+                    left: 0,
+                    right: 0,
+                });
                 if (binding.up) this.#vdiMap.set(binding.up, [stick, "up"]);
-                if (binding.down) this.#vdiMap.set(binding.down, [stick, "down"]);
-                if (binding.left) this.#vdiMap.set(binding.left, [stick, "left"]);
-                if (binding.right) this.#vdiMap.set(binding.right, [stick, "right"]);
+                if (binding.down)
+                    this.#vdiMap.set(binding.down, [stick, "down"]);
+                if (binding.left)
+                    this.#vdiMap.set(binding.left, [stick, "left"]);
+                if (binding.right)
+                    this.#vdiMap.set(binding.right, [stick, "right"]);
             }
         }
     }
     bindPos(pointer: TPointer, bindings: Input[]) {
-        this.positions.set(pointer, new Vec2);
+        this.positions.set(pointer, new Vec2());
         const oldBindings = this.#curPosBindings.get(pointer);
         if (oldBindings) {
             for (var binding of oldBindings) {
@@ -60,7 +78,7 @@ export class DirectionalInputMerger<TButton extends InputID, TStick extends Inpu
             Vec2_set(
                 this.deltas.get(stick)!,
                 state.right - state.left,
-                state.up - state.down
+                state.up - state.down,
             );
         }
     }

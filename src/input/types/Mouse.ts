@@ -15,9 +15,10 @@ export const MOUSE_REL_SCROLL = [
     "mouse/wheel",
 ] as const satisfies `mouse/${string}`[];
 
-export const MOUSE_ABS = [
-    "mouse/pos",
-] as const satisfies `mouse/${string}`[];
+export const MOUSE_ABS = ["mouse/pos"] as const satisfies `mouse/${string}`[];
 
 export type MouseButton = (typeof MOUSE_BUTTONS)[number];
-export type MouseInput = (typeof MOUSE_REL_MOVE)[number] | (typeof MOUSE_REL_SCROLL)[number] | (typeof MOUSE_ABS)[number];
+export type MouseInput =
+    | (typeof MOUSE_REL_MOVE)[number]
+    | (typeof MOUSE_REL_SCROLL)[number]
+    | (typeof MOUSE_ABS)[number];

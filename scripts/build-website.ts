@@ -3,9 +3,7 @@ import { build } from "./build-common.js";
 await build({
     splitting: true,
     minify: false,
-    entrypoints: [
-        "website/index.html",
-    ],
+    entrypoints: ["website/index.html"],
     outdir: "./docs",
     naming: {
         entry: "[dir]/[name].[ext]",
@@ -16,4 +14,3 @@ await build({
 });
 
 console.log("Web Build OK");
-

@@ -10,7 +10,7 @@ export enum HIDAssignedNumber {
     PID_SWITCH_PRO_CONTROLLER = 0x2009,
     PID_LEFT_JOYCON = 0x2006,
     PID_RIGHT_JOYCON = 0x2007,
-    VID_VALVE = 0x28DE,
+    VID_VALVE = 0x28de,
     PID_STEAM_DECK_EMBEDDED = 0x1205,
     PID_STEAM_CONTROLLER_2026_USB = 0x1302,
     PID_STEAM_CONTROLLER_2026_BLUETOOTH = 0x1303,
@@ -18,8 +18,12 @@ export enum HIDAssignedNumber {
     PID_STEAM_CONTROLLER_2026_NEREID = 0x1305,
 }
 
-export const extractVidPid = (id: string): [vid: number, pid: number] | null => {
-    const match = id.match(/vendor:\s*([0-9a-f]{1,4})\D+product:\s*([0-9a-f]{1,4})/) ?? id.match(/^([0-9a-f]{1,4})-([0-9a-f]{1,4})-/i);
+export const extractVidPid = (
+    id: string,
+): [vid: number, pid: number] | null => {
+    const match =
+        id.match(/vendor:\s*([0-9a-f]{1,4})\D+product:\s*([0-9a-f]{1,4})/) ??
+        id.match(/^([0-9a-f]{1,4})-([0-9a-f]{1,4})-/i);
     if (!match) return null;
     return [parseInt(match[1]!, 16), parseInt(match[2]!, 16)];
 };

@@ -10,25 +10,25 @@ export class MouseButtonSource extends QueuedHTMLEventInputSource {
         this.bind();
     }
     canvasEv: EventList<HTMLElementEventMap> = {
-        mousedown: e => {
+        mousedown: (e) => {
             const m = MOUSE_BUTTONS[e.button];
             if (m) this.queue(InputType.SCALAR, ["mouse", m, 1]);
         },
-        mouseup: e => {
+        mouseup: (e) => {
             const m = MOUSE_BUTTONS[e.button];
             if (m) this.queue(InputType.SCALAR, ["mouse", m, 0]);
         },
-        contextmenu: e => e.preventDefault(),
-        pointerdown: e => {
+        contextmenu: (e) => e.preventDefault(),
+        pointerdown: (e) => {
             this.canvas.setPointerCapture(e.pointerId);
         },
-        pointerup: e => {
+        pointerup: (e) => {
             this.canvas.releasePointerCapture(e.pointerId);
-        }
-    }
+        },
+    };
     options = {
         [InputType.SCALAR]: MOUSE_BUTTONS,
         [InputType.DIRECTION]: [],
         [InputType.POINTER]: [],
-    }
+    };
 }

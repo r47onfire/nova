@@ -8,9 +8,10 @@ export class PS5HIDDriver extends GamepadDriver {
     static matches(id: string) {
         return mappingMatches(id, DUALSENSE_MAPPING);
     }
-    read(gamepad: WrappedGamepad, into: { [T in InputType]: InputEventEntry<T>[]; }): void {
-
-    }
+    read(
+        gamepad: WrappedGamepad,
+        into: { [T in InputType]: InputEventEntry<T>[] },
+    ): void {}
     canUpgrade(): boolean {
         return true;
     }

@@ -8,5 +8,5 @@ export class Mesh<F extends StringMatrix> {
         public vertices: Vertex<F>[],
         public indices: number[],
         public mod: RenderModifiers = {},
-    ) { }
+    ) {}
 }

@@ -11,14 +11,18 @@ export class ScrollSource extends QueuedHTMLEventInputSource {
         this.bind();
     }
     canvasEv: EventList<HTMLElementEventMap> = {
-        wheel: e => {
+        wheel: (e) => {
             e.preventDefault();
-            this.queue(InputType.DIRECTION, ["mouse", MOUSE_REL_SCROLL[0], new Vec2(e.deltaX, e.deltaY)]);
-        }
-    }
+            this.queue(InputType.DIRECTION, [
+                "mouse",
+                MOUSE_REL_SCROLL[0],
+                new Vec2(e.deltaX, e.deltaY),
+            ]);
+        },
+    };
     options = {
         [InputType.SCALAR]: [],
         [InputType.DIRECTION]: MOUSE_REL_SCROLL,
         [InputType.POINTER]: [],
-    }
+    };
 }

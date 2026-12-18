@@ -13,7 +13,7 @@ export abstract class System {
     afterDraw(renderer: Renderer) {}
     beforeFixedTick(dt: number) {}
     afterFixedTick(dt: number) {}
-};
+}
 
 export abstract class ComponentSystem<T> extends System {
     #compID: CompID;
@@ -23,12 +23,18 @@ export abstract class ComponentSystem<T> extends System {
         this.#compID = component;
     }
     init(game: Nova) {
-        this.#eventHandlers.push(game.onF("use", this.#compID, obj => this.add(obj as GameObj<T>)));
-        this.#eventHandlers.push(game.onF("unuse", this.#compID, obj => this.remove(obj as GameObj<T>)));
+        this.#eventHandlers.push(
+            game.onF("use", this.#compID, (obj) => this.add(obj as GameObj<T>)),
+        );
+        this.#eventHandlers.push(
+            game.onF("unuse", this.#compID, (obj) =>
+                this.remove(obj as GameObj<T>),
+            ),
+        );
     }
     destroy() {
         while (this.#eventHandlers.length) this.#eventHandlers.pop()!.stop();
     }
     abstract add(obj: GameObj<T>): void;
     abstract remove(obj: GameObj<T>): void;
-};
+}

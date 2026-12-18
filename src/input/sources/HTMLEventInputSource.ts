@@ -24,7 +24,11 @@ export abstract class HTMLEventInputSource extends InputSource {
     }
 }
 
-const bindOrUnbindOne = (obj: Document | Window | HTMLElement, key: "addEventListener" | "removeEventListener", entries: EventList<any>) => {
+const bindOrUnbindOne = (
+    obj: Document | Window | HTMLElement,
+    key: "addEventListener" | "removeEventListener",
+    entries: EventList<any>,
+) => {
     for (const { 0: name, 1: handler } of Object.entries(entries)) {
         obj[key](name, handler as EventListener);
     }

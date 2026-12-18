@@ -15,10 +15,10 @@ const PREVENT_DEFAULT_KEYS = new Set([
 
 // translate these key names to a simpler version
 const KEY_ALIAS: Record<string, string> = {
-    "ArrowLeft": "left",
-    "ArrowRight": "right",
-    "ArrowUp": "up",
-    "ArrowDown": "down",
+    ArrowLeft: "left",
+    ArrowRight: "right",
+    ArrowUp: "up",
+    ArrowDown: "down",
     " ": "space",
 };
 
@@ -28,7 +28,7 @@ export class KeyboardSource extends QueuedHTMLEventInputSource {
         this.bind();
     }
     canvasEv: EventList<HTMLElementEventMap> = {
-        keydown: e => {
+        keydown: (e) => {
             // state.capsOn = e.getModifierState("CapsLock");
 
             if (PREVENT_DEFAULT_KEYS.has(e.key)) {
@@ -41,16 +41,16 @@ export class KeyboardSource extends QueuedHTMLEventInputSource {
             const { 0: k, 1: text } = convertToKey(e.key);
             this.queue(InputType.SCALAR, ["keyboard", k as Key, 1, text]);
         },
-        keyup: e => {
+        keyup: (e) => {
             const { 0: k } = convertToKey(e.key);
             this.queue(InputType.SCALAR, ["keyboard", k, 0]);
-        }
-    }
+        },
+    };
     options = {
         [InputType.SCALAR]: KEYS,
         [InputType.DIRECTION]: [],
         [InputType.POINTER]: [],
-    }
+    };
 }
 
 const convertToKey = (keyText: string) => {

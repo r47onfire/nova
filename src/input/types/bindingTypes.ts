@@ -14,10 +14,10 @@ export interface VirtualDirectionalInput<TButton> {
 }
 
 export interface InputMap {
-    keyboard: Key,
-    mouse: MouseButton | MouseInput,
-    gamepad: GamepadButton | GamepadStick,
-    touch: TouchInput | TouchPosInput,
+    keyboard: Key;
+    mouse: MouseButton | MouseInput;
+    gamepad: GamepadButton | GamepadStick;
+    touch: TouchInput | TouchPosInput;
 }
 
 export type InputSourceSemanticType = keyof InputMap;
@@ -25,4 +25,5 @@ export type InputSourceSemanticType = keyof InputMap;
 export type Input = InputMap[keyof InputMap];
 
 // Typescript can't handle more than 2 in the unique tuple lmao
-export type ButtonCombo = Input | UniqueTuple<Input, 2> | [Input, Input, Input, ...Input[]];
+export type ButtonCombo =
+    Input | UniqueTuple<Input, 2> | [Input, Input, Input, ...Input[]];
