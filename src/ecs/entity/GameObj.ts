@@ -197,7 +197,6 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
     /**
      * Remove and re-add the game obj, without triggering add / destroy events.
      *
-     * @since V3000.0
      * @returns The re-added game object.
      */
     readd<T extends GameObj<any>>(obj: T): T {
