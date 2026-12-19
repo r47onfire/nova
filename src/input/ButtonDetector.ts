@@ -53,7 +53,6 @@ export class ButtonDetector<TButton extends InputID> {
         }
         // cleanup
         modsToClear.forEach((m) => this.#mods.delete(m));
-        console.log({ committers: this.#committers, mods: this.#mods });
     }
     /**
      * Returns the names of the buttons that were triggered by this input being
