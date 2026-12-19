@@ -1,7 +1,9 @@
 import {
-    clamp,
+    Circle,
     Color,
     COLOR_BLACK,
+    Ellipse,
+    Line,
     M23_IDENTITY,
     M4_IDENTITY,
     Mat23,
@@ -11,20 +13,37 @@ import {
     Mat23_transformPointV_m,
     Mat23_translateSelfV,
     Mat4,
+    Point,
+    Polygon,
     Quad,
     Quad_UNIT,
+    Rect,
+    Shape,
+    Shape_bbox,
+    ShapeType,
     Vec2,
     Vec2_set,
 } from "@r47onfire/game-math";
 import { from, last } from "lib0/array";
 import { isNumber } from "lib0/function";
-import { abs, ceil, max, min } from "lib0/math";
+import { min } from "lib0/math";
 import Nova from "..";
 import { Registry } from "../registry";
 import { deepEqual, SCRATCH_POINT } from "../utils";
 import { FrameBuffer } from "./FrameBuffer";
 import { DefaultVertex, Mesh } from "./Mesh";
-import { PolygonMesh } from "./meshes";
+import {
+    CircleMesh,
+    EllipseMesh,
+    FanShapeMesh,
+    LineMesh,
+    OutlineOpt,
+    PointMesh,
+    PolygonMesh,
+    PolylineMesh,
+    RectMesh,
+    ShapeMesh,
+} from "./meshes";
 import { RenderModifiers } from "./RenderModifiers";
 import {
     BlendMode,
@@ -101,67 +120,60 @@ type StackElementType<T extends StackKind> = {
 
 /** Options common to the drawXXX methods on {@link Renderer}. */
 export interface DrawOpt extends RenderModifiers {
-    /** Position the shape is drawn at. Default is the origin. */
+    /** Position offset the shape is drawn at. Default is no offset. */
     pos?: Vec2;
     /** Scale factor, uniform or per-axis. */
     scale?: number | Vec2;
     /** Rotation in degrees, around `pos`. */
     angle?: number;
     /**
-     * Which point of the shape `pos` refers to within the bounding box, -1..1
-     * per axis (-1,-1 is topleft, 0,0 is center). Default depends on the shape:
-     * topleft for rect/sprite, center for circle/ellipse.
+     * Which point of the shape's bounding box `pos` refers to, -1..1 per axis
+     * (-1,-1 is topleft, 0,0 is center). Without an anchor, `pos` is a plain
+     * offset and the shape keeps its own coordinates.
      */
     anchor?: Vec2;
 }
 
-export interface OutlineOpt {
-    width: number;
-    color?: Color;
-}
-
-export interface DrawRectOpt extends DrawOpt {
-    width: number;
-    height: number;
+/** Options for {@link Renderer.drawShape} and the shape drawXXX methods. */
+export interface DrawShapeOpt extends DrawOpt {
     /** Default true; false draws only the outline. */
     fill?: boolean;
     outline?: OutlineOpt;
-}
-
-export interface DrawCircleOpt extends DrawOpt {
-    radius: number;
-    fill?: boolean;
-    outline?: OutlineOpt;
-    /** Perimeter segments. Default scales with the radius. */
+    /** Perimeter segments for circle/ellipse/point. Default from radius. */
     segments?: number;
+    /** Line width, for line shapes. */
+    width?: number;
+    /** Disc radius, for point shapes. */
+    radius?: number;
 }
 
-export interface DrawEllipseOpt extends DrawOpt {
+export interface DrawRectOpt extends DrawShapeOpt {
+    width: number;
+    height: number;
+}
+
+export interface DrawCircleOpt extends DrawShapeOpt {
+    radius: number;
+}
+
+export interface DrawEllipseOpt extends DrawShapeOpt {
     radiusX: number;
     radiusY: number;
-    fill?: boolean;
-    outline?: OutlineOpt;
-    segments?: number;
 }
 
-export interface DrawTriangleOpt extends DrawOpt {
+export interface DrawTriangleOpt extends DrawShapeOpt {
     p1: Vec2;
     p2: Vec2;
     p3: Vec2;
-    fill?: boolean;
-    outline?: OutlineOpt;
 }
 
-export interface DrawPolygonOpt extends DrawOpt {
+export interface DrawPolygonOpt extends DrawShapeOpt {
     pts: Vec2[];
-    fill?: boolean;
-    outline?: OutlineOpt;
 }
 
-export interface DrawLineOpt extends DrawOpt {
+export interface DrawLineOpt extends DrawShapeOpt {
     p1: Vec2;
     p2: Vec2;
-    width?: number;
 }
 
 export interface DrawLinesOpt extends DrawOpt {
@@ -673,27 +685,185 @@ export class Renderer {
         )[blend];
         gl.blendFuncSeparate(bf[0], bf[1], bf[2], bf[3]);
     }
-    // Scratch meshes for the drawXXX methods, reused every call so drawing
-    // a primitive allocates nothing (the options object aside).
+    // Temp shapes/meshes for the drawXXX methods, reused every call so
+    // drawing a primitive allocates nothing (the options object aside).
+    #tempRect = new Rect(new Vec2(), 0, 0);
+    #tempCircle = new Circle(new Vec2(), 0);
+    #tempEllipse = new Ellipse(new Vec2(), 0, 0);
+    #tempPolygon = new Polygon([new Vec2(), new Vec2(), new Vec2()]);
+    #tempLine = new Line(new Vec2(), new Vec2());
+    #tempShapeMeshes: Record<ShapeType, ShapeMesh<any, any>> = {
+        [ShapeType.CIRCLE]: new CircleMesh(
+            this.defaultVertexFormat,
+            this.#tempCircle,
+        ),
+        [ShapeType.ELLIPSE]: new EllipseMesh(
+            this.defaultVertexFormat,
+            this.#tempEllipse,
+        ),
+        [ShapeType.LINE]: new LineMesh(
+            this.defaultVertexFormat,
+            this.#tempLine,
+        ),
+        [ShapeType.POINT]: new PointMesh(
+            this.defaultVertexFormat,
+            new Point(new Vec2()),
+        ),
+        [ShapeType.POLYGON]: new PolygonMesh(
+            this.defaultVertexFormat,
+            this.#tempPolygon,
+        ),
+        [ShapeType.RECTANGLE]: new RectMesh(
+            this.defaultVertexFormat,
+            this.#tempRect,
+        ),
+    };
+    #tempPolyline = new PolylineMesh<any>(this.defaultVertexFormat);
     #scratchMesh = new Mesh<any>(this.defaultVertexFormat, [], []);
-    #scratchPolygon = new PolygonMesh<any>(this.defaultVertexFormat, []);
-    #scratchPts: Vec2[] = [];
+    #bboxRect = new Rect(new Vec2(), 0, 0);
     #scratchVec = new Vec2();
 
-    /** Reset the scratch mesh and copy the draw options into its mod. */
-    #beginScratch(opt: DrawOpt): Mesh<any> {
-        const mesh = this.#scratchMesh;
-        mesh.vertices.length = 0;
-        mesh.indices.length = 0;
+    /** Copy the render-modifier fields of the options into a mesh's mod. */
+    #applyMod(mesh: Mesh<any>, opt: DrawOpt) {
         const mod = mesh.mod;
         mod.tex = opt.tex;
-        mod.color = opt.color;
+        // Shape/polyline meshes carry color per-vertex; the scratch mesh
+        // (sprite/uv quad) has no vertex colors, so it goes through mod.
+        mod.color = mesh instanceof PolylineMesh ? undefined : opt.color;
         mod.opacity = opt.opacity;
         mod.shader = opt.shader;
         mod.uniforms = opt.uniforms;
         mod.blend = opt.blend;
         mod.fixed = opt.fixed;
-        return mesh;
+    }
+
+    /**
+     * Apply pos/angle/scale/anchor from the options. Anchor shifts by the
+     * shape's bounding box; without an anchor, pos is a plain offset. Returns
+     * whether a transform was pushed (and so must be popped).
+     */
+    #pushOpt(opt: DrawOpt, bbox: Rect): boolean {
+        const { pos, angle, scale, anchor } = opt;
+        if (!pos && !angle && scale === undefined && !anchor) return false;
+        this.pushTransform();
+        const t = this.transform;
+        if (pos) Mat23_translateSelfV(t, pos);
+        if (angle) Mat23_rotateSelf(t, angle);
+        if (scale !== undefined) {
+            if (typeof scale === "number")
+                Vec2_set(this.#scratchVec, scale, scale);
+            else Vec2_set(this.#scratchVec, scale.x, scale.y);
+            Mat23_scaleSelfV(t, this.#scratchVec);
+        }
+        if (anchor) {
+            Vec2_set(
+                this.#scratchVec,
+                -(bbox.pos.x + ((anchor.x + 1) / 2) * bbox.width),
+                -(bbox.pos.y + ((anchor.y + 1) / 2) * bbox.height),
+            );
+            Mat23_translateSelfV(t, this.#scratchVec);
+        }
+        return true;
+    }
+
+    /**
+     * Draw a game-math shape, dispatching on its type tag to the matching temp
+     * ShapeMesh. The shape is drawn using its own position; `pos` in the
+     * options adds to that it.
+     */
+    drawShape(shape: Shape, opt: DrawShapeOpt = {}) {
+        const mesh = this.#tempShapeMeshes[shape.type];
+        mesh.shape = shape;
+        mesh.color = opt.color;
+        mesh.fill = opt.fill ?? true;
+        mesh.outline = opt.outline;
+        if (mesh instanceof FanShapeMesh) mesh.segments = opt.segments ?? 0;
+        if (mesh instanceof LineMesh) mesh.width = opt.width ?? 1;
+        if (mesh instanceof PointMesh) mesh.radius = opt.radius ?? 2;
+        this.#applyMod(mesh, opt);
+        const pushed = this.#pushOpt(
+            opt,
+            opt.anchor ? Shape_bbox(shape, this.#bboxRect) : this.#bboxRect,
+        );
+        this.drawMesh(mesh);
+        if (pushed) this.popTransform();
+    }
+
+    drawRect(opt: DrawRectOpt) {
+        const rect = this.#tempRect;
+        rect.pos.x = rect.pos.y = 0;
+        rect.width = opt.width;
+        rect.height = opt.height;
+        this.drawShape(rect, opt);
+    }
+
+    drawCircle(opt: DrawCircleOpt) {
+        const circle = this.#tempCircle;
+        circle.center.x = circle.center.y = 0;
+        circle.radius = opt.radius;
+        this.drawShape(circle, opt);
+    }
+
+    drawEllipse(opt: DrawEllipseOpt) {
+        const ellipse = this.#tempEllipse;
+        ellipse.center.x = ellipse.center.y = 0;
+        ellipse.radiusX = opt.radiusX;
+        ellipse.radiusY = opt.radiusY;
+        ellipse.angle = 0;
+        this.drawShape(ellipse, opt);
+    }
+
+    drawTriangle(opt: DrawTriangleOpt) {
+        const polygon = this.#tempPolygon;
+        polygon.pts.length = 3;
+        polygon.pts[0] = opt.p1;
+        polygon.pts[1] = opt.p2;
+        polygon.pts[2] = opt.p3;
+        this.drawShape(polygon, opt);
+    }
+
+    drawPolygon(opt: DrawPolygonOpt) {
+        if (opt.pts.length < 3) return;
+        this.#tempPolygon.pts = opt.pts as Polygon["pts"];
+        this.drawShape(this.#tempPolygon, opt);
+    }
+
+    drawLine(opt: DrawLineOpt) {
+        const line = this.#tempLine;
+        line.p1 = opt.p1;
+        line.p2 = opt.p2;
+        this.drawShape(line, opt);
+    }
+
+    drawLines(opt: DrawLinesOpt) {
+        if (opt.pts.length < 2) return;
+        const mesh = this.#tempPolyline;
+        mesh.pts = opt.pts;
+        mesh.closed = opt.closed ?? false;
+        mesh.width = opt.width ?? 1;
+        mesh.color = opt.color;
+        this.#applyMod(mesh, opt);
+        if (opt.anchor) {
+            // TODO: use Polygon_bbox()?
+            let x0 = Infinity,
+                y0 = Infinity,
+                x1 = -Infinity,
+                y1 = -Infinity;
+            for (let i = 0; i < opt.pts.length; i++) {
+                const p = opt.pts[i]!;
+                if (p.x < x0) x0 = p.x;
+                if (p.y < y0) y0 = p.y;
+                if (p.x > x1) x1 = p.x;
+                if (p.y > y1) y1 = p.y;
+            }
+            this.#bboxRect.pos.x = x0;
+            this.#bboxRect.pos.y = y0;
+            this.#bboxRect.width = x1 - x0;
+            this.#bboxRect.height = y1 - y0;
+        }
+        const pushed = this.#pushOpt(opt, this.#bboxRect);
+        this.drawMesh(mesh);
+        if (pushed) this.popTransform();
     }
 
     /** Append a vertex to the scratch mesh, reusing vertex objects. */
@@ -710,283 +880,20 @@ export class Renderer {
         return i;
     }
 
-    /**
-     * Apply pos/angle/scale/anchor from the options. The shape's local bounds
-     * are (x0, y0) to (x0 + w, y0 + h); (defAx, defAy) is the anchor used when
-     * the options don't give one. Returns whether a transform was pushed (and
-     * so must be popped).
-     */
-    #pushOpt(
-        opt: DrawOpt,
-        x0: number,
-        y0: number,
-        w: number,
-        h: number,
-        defAx: number,
-        defAy: number,
-    ): boolean {
-        const { pos, angle, scale, anchor } = opt;
-        if (!pos && !angle && scale === undefined && !anchor) return false;
-        this.pushTransform();
-        const t = this.#transform;
-        if (pos) Mat23_translateSelfV(t, pos);
-        if (angle) Mat23_rotateSelf(t, angle);
-        if (scale !== undefined) {
-            if (typeof scale === "number")
-                Vec2_set(this.#scratchVec, scale, scale);
-            else Vec2_set(this.#scratchVec, scale.x, scale.y);
-            Mat23_scaleSelfV(t, this.#scratchVec);
-        }
-        const ax = anchor ? anchor.x : defAx;
-        const ay = anchor ? anchor.y : defAy;
-        Vec2_set(
-            this.#scratchVec,
-            -(x0 + ((ax + 1) / 2) * w),
-            -(y0 + ((ay + 1) / 2) * h),
-        );
-        Mat23_translateSelfV(t, this.#scratchVec);
-        return true;
-    }
-
-    /** Prefill scratchPts with `count` Vec2's. */
-    #pts(count: number): Vec2[] {
-        const pts = this.#scratchPts;
-        pts.length = count;
-        for (let i = 0; i < count; i++) pts[i] ??= new Vec2();
-        return pts;
-    }
-
-    drawRect(opt: DrawRectOpt) {
-        const { width: w, height: h } = opt;
-        const pushed = this.#pushOpt(opt, 0, 0, w, h, -1, -1);
-        if (opt.fill !== false) {
-            const mesh = this.#beginScratch(opt);
-            this.#vertex(0, 0);
-            this.#vertex(w, 0);
-            this.#vertex(w, h);
-            this.#vertex(0, h);
-            mesh.indices.push(0, 1, 3, 1, 2, 3);
-            this.drawMesh(mesh);
-        }
-        if (opt.outline || opt.fill === false) {
-            const pts = this.#pts(4);
-            Vec2_set(pts[0]!, 0, 0);
-            Vec2_set(pts[1]!, w, 0);
-            Vec2_set(pts[2]!, w, h);
-            Vec2_set(pts[3]!, 0, h);
-            this.#outline(opt, pts);
-        }
-        if (pushed) this.popTransform();
-    }
-
-    drawCircle(opt: DrawCircleOpt) {
-        this.#ellipse(opt, opt.radius, opt.radius);
-    }
-
-    drawEllipse(opt: DrawEllipseOpt) {
-        this.#ellipse(opt, opt.radiusX, opt.radiusY);
-    }
-
-    #ellipse(opt: DrawCircleOpt | DrawEllipseOpt, rx: number, ry: number) {
-        const segments = opt.segments ?? clamp(ceil(max(rx, ry)), 12, 64);
-        const pushed = this.#pushOpt(opt, -rx, -ry, rx * 2, ry * 2, 0, 0);
-        if (opt.fill !== false) {
-            const mesh = this.#beginScratch(opt);
-            const center = this.#vertex(0, 0);
-            for (let i = 0; i <= segments; i++) {
-                const a = (i / segments) * Math.PI * 2;
-                this.#vertex(Math.cos(a) * rx, Math.sin(a) * ry);
-                if (i > 0)
-                    mesh.indices.push(center, center + i, center + i + 1);
-            }
-            this.drawMesh(mesh);
-        }
-        if (opt.outline || opt.fill === false) {
-            const pts = this.#pts(segments);
-            for (let i = 0; i < segments; i++) {
-                const a = (i / segments) * Math.PI * 2;
-                Vec2_set(pts[i]!, Math.cos(a) * rx, Math.sin(a) * ry);
-            }
-            this.#outline(opt, pts);
-        }
-        if (pushed) this.popTransform();
-    }
-
-    drawTriangle(opt: DrawTriangleOpt) {
-        const { p1, p2, p3 } = opt;
-        const x0 = Math.min(p1.x, p2.x, p3.x),
-            y0 = Math.min(p1.y, p2.y, p3.y);
-        const pushed = this.#pushOpt(
-            opt,
-            x0,
-            y0,
-            Math.max(p1.x, p2.x, p3.x) - x0,
-            Math.max(p1.y, p2.y, p3.y) - y0,
-            -1,
-            -1,
-        );
-        if (opt.fill !== false) {
-            const mesh = this.#beginScratch(opt);
-            this.#vertex(p1.x, p1.y);
-            this.#vertex(p2.x, p2.y);
-            this.#vertex(p3.x, p3.y);
-            mesh.indices.push(0, 1, 2);
-            this.drawMesh(mesh);
-        }
-        if (opt.outline || opt.fill === false) {
-            const pts = this.#pts(3);
-            Vec2_set(pts[0]!, p1.x, p1.y);
-            Vec2_set(pts[1]!, p2.x, p2.y);
-            Vec2_set(pts[2]!, p3.x, p3.y);
-            this.#outline(opt, pts);
-        }
-        if (pushed) this.popTransform();
-    }
-
-    drawPolygon(opt: DrawPolygonOpt) {
-        const pts = opt.pts;
-        if (pts.length < 3) return;
-        let x0 = Infinity,
-            y0 = Infinity,
-            x1 = -Infinity,
-            y1 = -Infinity;
-        for (let i = 0; i < pts.length; i++) {
-            const p = pts[i]!;
-            if (p.x < x0) x0 = p.x;
-            if (p.y < y0) y0 = p.y;
-            if (p.x > x1) x1 = p.x;
-            if (p.y > y1) y1 = p.y;
-        }
-        const pushed = this.#pushOpt(opt, x0, y0, x1 - x0, y1 - y0, -1, -1);
-        if (opt.fill !== false) {
-            const mesh = this.#scratchPolygon;
-            mesh.points = pts;
-            const mod = mesh.mod;
-            mod.tex = opt.tex;
-            mod.color = opt.color;
-            mod.opacity = opt.opacity;
-            mod.shader = opt.shader;
-            mod.uniforms = opt.uniforms;
-            mod.blend = opt.blend;
-            mod.fixed = opt.fixed;
-            this.drawMesh(mesh);
-        }
-        if (opt.outline || opt.fill === false) this.#outline(opt, pts);
-        if (pushed) this.popTransform();
-    }
-
-    /** Draw a closed outline around pts, in the current transform. */
-    #outline(opt: DrawOpt & { outline?: OutlineOpt }, pts: Vec2[]) {
-        const outline = opt.outline;
-        this.#lines(
-            pts,
-            true,
-            outline?.width ?? 1,
-            outline?.color ?? opt.color,
-            opt,
-        );
-    }
-
-    drawLine(opt: DrawLineOpt) {
-        const pts = this.#pts(2);
-        Vec2_set(pts[0]!, opt.p1.x, opt.p1.y);
-        Vec2_set(pts[1]!, opt.p2.x, opt.p2.y);
-        const x0 = min(opt.p1.x, opt.p2.x),
-            y0 = min(opt.p1.y, opt.p2.y);
-        const pushed = this.#pushOpt(
-            opt,
-            x0,
-            y0,
-            abs(opt.p2.x - opt.p1.x),
-            abs(opt.p2.y - opt.p1.y),
-            -1,
-            -1,
-        );
-        this.#lines(pts, false, opt.width ?? 1, opt.color, opt);
-        if (pushed) this.popTransform();
-    }
-
-    drawLines(opt: DrawLinesOpt) {
-        const pts = opt.pts;
-        if (pts.length < 2) return;
-        let x0 = Infinity,
-            y0 = Infinity,
-            x1 = -Infinity,
-            y1 = -Infinity;
-        for (let i = 0; i < pts.length; i++) {
-            const p = pts[i]!;
-            if (p.x < x0) x0 = p.x;
-            if (p.y < y0) y0 = p.y;
-            if (p.x > x1) x1 = p.x;
-            if (p.y > y1) y1 = p.y;
-        }
-        const pushed = this.#pushOpt(opt, x0, y0, x1 - x0, y1 - y0, -1, -1);
-        this.#lines(pts, opt.closed ?? false, opt.width ?? 1, opt.color, opt);
-        if (pushed) this.popTransform();
-    }
-
-    /**
-     * A polyline as segment quads with disc joints, in the current transform
-     * (pos/angle/scale/anchor of `opt` are the caller's job, except through
-     * drawLines where pts are already in draw space).
-     */
-    #lines(
-        pts: Vec2[],
-        closed: boolean,
-        width: number,
-        color: Color | undefined,
-        opt: DrawOpt,
-    ) {
-        const mesh = this.#beginScratch(opt);
-        mesh.mod.color = color;
-        const half = width / 2;
-        const count = closed ? pts.length : pts.length - 1;
-        for (let i = 0; i < count; i++) {
-            const a = pts[i]!,
-                b = pts[(i + 1) % pts.length]!;
-            const dx = b.x - a.x,
-                dy = b.y - a.y;
-            const len = Math.hypot(dx, dy) || 1;
-            const nx = (-dy / len) * half,
-                ny = (dx / len) * half;
-            const base = mesh.vertices.length;
-            this.#vertex(a.x + nx, a.y + ny);
-            this.#vertex(b.x + nx, b.y + ny);
-            this.#vertex(b.x - nx, b.y - ny);
-            this.#vertex(a.x - nx, a.y - ny);
-            mesh.indices.push(
-                base,
-                base + 1,
-                base + 3,
-                base + 1,
-                base + 2,
-                base + 3,
-            );
-            // Disc joint at b (except past the end of an open line).
-            if (closed || i < count - 1) {
-                const center = this.#vertex(b.x, b.y);
-                const segments = 8;
-                for (let j = 0; j <= segments; j++) {
-                    const angle = (j / segments) * Math.PI * 2;
-                    this.#vertex(
-                        b.x + Math.cos(angle) * half,
-                        b.y + Math.sin(angle) * half,
-                    );
-                    if (j > 0)
-                        mesh.indices.push(center, center + j, center + j + 1);
-                }
-            }
-        }
-        this.drawMesh(mesh);
-    }
-
     drawSprite(opt: DrawSpriteOpt) {
         const sprite = this.sprites.get(opt.sprite);
         if (!sprite) return;
         const w = opt.width ?? spriteWidth(sprite);
         const h = opt.height ?? spriteHeight(sprite);
-        const pushed = this.#pushOpt(opt, 0, 0, w, h, -1, -1);
-        const mesh = this.#beginScratch(opt);
+        const bbox = this.#bboxRect;
+        bbox.pos.x = bbox.pos.y = 0;
+        bbox.width = w;
+        bbox.height = h;
+        const pushed = this.#pushOpt(opt, bbox);
+        const mesh = this.#scratchMesh;
+        mesh.vertices.length = 0;
+        mesh.indices.length = 0;
+        this.#applyMod(mesh, opt);
         mesh.mod.tex = opt.sprite;
         const u0 = opt.flipX ? 1 : 0,
             u1 = opt.flipX ? 0 : 1,
@@ -1003,8 +910,15 @@ export class Renderer {
 
     drawUVQuad(opt: DrawUVQuadOpt) {
         const { width: w, height: h, quad } = opt;
-        const pushed = this.#pushOpt(opt, 0, 0, w, h, -1, -1);
-        const mesh = this.#beginScratch(opt);
+        const bbox = this.#bboxRect;
+        bbox.pos.x = bbox.pos.y = 0;
+        bbox.width = w;
+        bbox.height = h;
+        const pushed = this.#pushOpt(opt, bbox);
+        const mesh = this.#scratchMesh;
+        mesh.vertices.length = 0;
+        mesh.indices.length = 0;
+        this.#applyMod(mesh, opt);
         mesh.mod.tex = opt.sprite;
         this.#vertex(0, 0, quad.x, quad.y);
         this.#vertex(w, 0, quad.x + quad.w, quad.y);

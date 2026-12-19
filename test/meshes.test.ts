@@ -1,13 +1,33 @@
-import { Quad, Vec2 } from "@r47onfire/game-math";
+import {
+    Circle,
+    Color,
+    Ellipse,
+    Line,
+    Point,
+    Polygon,
+    Quad,
+    Rect,
+    Vec2,
+} from "@r47onfire/game-math";
 import { describe, expect, test } from "bun:test";
 import { Registry } from "../src/registry";
 import { parseId } from "../src/registry/Id";
-import { PolygonMesh, SpriteMesh } from "../src/rendering/meshes";
+import { Mesh } from "../src/rendering/Mesh";
+import {
+    CircleMesh,
+    EllipseMesh,
+    LineMesh,
+    PointMesh,
+    PolygonMesh,
+    PolylineMesh,
+    RectMesh,
+    SpriteMesh,
+} from "../src/rendering/meshes";
 import { glyphSpriteId, Sprite } from "../src/rendering/Sprite";
 
 const FORMAT = [] as never;
 
-function triangleAreaSum(mesh: PolygonMesh<any>): number {
+function triangleAreaSum(mesh: Mesh<any>): number {
     let area = 0;
     const v = mesh.vertices as { x: number; y: number }[];
     for (let i = 0; i < mesh.indices.length; i += 3) {
@@ -21,28 +41,87 @@ function triangleAreaSum(mesh: PolygonMesh<any>): number {
     return area;
 }
 
-describe("PolygonMesh", () => {
-    test("triangulates a concave polygon", () => {
+describe("shape meshes", () => {
+    test("RectMesh fills and outlines its rect", () => {
+        const mesh = new RectMesh(FORMAT, new Rect(new Vec2(10, 20), 100, 50));
+        mesh.update();
+        expect(triangleAreaSum(mesh)).toBe(5000);
+
+        mesh.fill = false;
+        mesh.outline = { width: 2, color: new Color(255, 0, 0) };
+        mesh.update();
+        // Outline only: 4 segments + 4 disc joints, all red.
+        expect(mesh.indices.length).toBeGreaterThan(0);
+        for (const v of mesh.vertices as { r?: number }[])
+            expect(v.r).toBe(255);
+    });
+
+    test("CircleMesh fan approximates the disc and follows mutation", () => {
+        const circle = new Circle(new Vec2(), 10);
+        const mesh = new CircleMesh(FORMAT, circle);
+        mesh.segments = 64;
+        mesh.update();
+        expect(triangleAreaSum(mesh)).toBeCloseTo(Math.PI * 100, -1);
+        circle.radius = 20;
+        mesh.update();
+        expect(triangleAreaSum(mesh)).toBeCloseTo(Math.PI * 400, -1);
+    });
+
+    test("EllipseMesh honoring angle keeps area", () => {
+        const mesh = new EllipseMesh(
+            FORMAT,
+            new Ellipse(new Vec2(), 20, 10, 45),
+        );
+        mesh.segments = 64;
+        mesh.update();
+        expect(triangleAreaSum(mesh)).toBeCloseTo(Math.PI * 200, -1);
+    });
+
+    test("PolygonMesh triangulates a concave polygon", () => {
         // Arrow/chevron: 100x100 square minus a triangular notch of area 3000.
-        const mesh = new PolygonMesh(FORMAT, [
-            new Vec2(0, 0),
-            new Vec2(100, 0),
-            new Vec2(100, 100),
-            new Vec2(50, 40),
-            new Vec2(0, 100),
-        ]);
+        const mesh = new PolygonMesh(
+            FORMAT,
+            new Polygon([
+                new Vec2(0, 0),
+                new Vec2(100, 0),
+                new Vec2(100, 100),
+                new Vec2(50, 40),
+                new Vec2(0, 100),
+            ]),
+        );
+        mesh.update();
         expect(mesh.indices.length).toBe(9);
         expect(triangleAreaSum(mesh)).toBe(7000);
     });
 
-    test("recomputes indices when points mutate", () => {
-        const points = [new Vec2(0, 0), new Vec2(10, 0), new Vec2(0, 10)];
-        const mesh = new PolygonMesh(FORMAT, points);
-        expect(triangleAreaSum(mesh)).toBe(50);
-        points.push(new Vec2(10, 10));
+    test("LineMesh draws a quad of the given width", () => {
+        const mesh = new LineMesh(
+            FORMAT,
+            new Line(new Vec2(0, 0), new Vec2(100, 0)),
+        );
+        mesh.width = 4;
         mesh.update();
-        expect(mesh.vertices.length).toBe(4);
-        expect(triangleAreaSum(mesh)).toBe(100);
+        expect(triangleAreaSum(mesh)).toBe(400);
+    });
+
+    test("PointMesh draws a disc", () => {
+        const mesh = new PointMesh(FORMAT, new Point(new Vec2(5, 5)));
+        mesh.radius = 3;
+        mesh.segments = 32;
+        mesh.update();
+        expect(triangleAreaSum(mesh)).toBeCloseTo(Math.PI * 9, 0);
+    });
+
+    test("PolylineMesh joins segments", () => {
+        const mesh = new PolylineMesh(FORMAT, [
+            new Vec2(0, 0),
+            new Vec2(100, 0),
+            new Vec2(100, 100),
+        ]);
+        mesh.width = 2;
+        mesh.update();
+        // Two 100x2 segment quads plus the joint disc.
+        expect(triangleAreaSum(mesh)).toBeGreaterThan(400);
     });
 });
 
