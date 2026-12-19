@@ -35,7 +35,8 @@
         "@r47onfire/backolon": "file:backolon",
         "@r47onfire/game-math": "github:r47onfire/game-math",
         "@r47onfire/lyra": "file:backolon/lyra",
-        "lib0": "^0.2.121"
+        "lib0": "^0.2.121",
+        "typebox": "^1.4.10"
     },
     "trustedDependencies": [
         "@r47onfire/game-math",
