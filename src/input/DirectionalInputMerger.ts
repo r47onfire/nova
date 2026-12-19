@@ -98,11 +98,14 @@ export class DirectionalInputMerger<
     moved = new Map<TPointer, Vec2>();
     deltas = new Map<TStick, Readonly<Vec2>>();
     positions = new Map<TPointer, Readonly<Vec2>>();
+    // Bound once: an inline arrow in reset() would allocate every frame.
+    #zeroDelta = (_: Readonly<Vec2>, key: TStick) => {
+        this.deltas.set(key, V2_ZERO);
+    };
     reset() {
-        const { moved, deltas } = this;
         // Empty the moved list of everything that moved
-        moved.clear();
+        this.moved.clear();
         // Zero the delta values, but don't delete them
-        deltas.forEach((_, key) => deltas.set(key, V2_ZERO));
+        this.deltas.forEach(this.#zeroDelta);
     }
 }

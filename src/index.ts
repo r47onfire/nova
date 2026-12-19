@@ -141,16 +141,21 @@ export default class Nova<
             this.input.update(dt, r.width, r.height);
             // Update root object
             this.emit("beforeupdate", dt);
-            for (const sys of this.systems.entries())
-                sys.value.beforeUpdate(dt);
+            for (let i = 0, list = this.systems.getList(); i < list.length; i++)
+                list[i]!.value.beforeUpdate(dt);
             this.root.update(dt);
-            for (const sys of this.systems.entries()) sys.value.afterUpdate(dt);
+            for (let i = 0, list = this.systems.getList(); i < list.length; i++)
+                list[i]!.value.afterUpdate(dt);
             this.emit("afterupdate", dt);
             // Draw
             r.doFrame(() => {
                 this.emit("beforedraw", r);
-                for (const sys of this.systems.entries())
-                    sys.value.beforeDraw(r);
+                for (
+                    let i = 0, list = this.systems.getList();
+                    i < list.length;
+                    i++
+                )
+                    list[i]!.value.beforeDraw(r);
                 // TODO: transform root, draw root
                 r.drawMesh(
                     new Mesh(
@@ -176,8 +181,12 @@ export default class Nova<
                         [0, 1, 3, 1, 2, 3],
                     ),
                 );
-                for (const sys of this.systems.entries())
-                    sys.value.afterDraw(r);
+                for (
+                    let i = 0, list = this.systems.getList();
+                    i < list.length;
+                    i++
+                )
+                    list[i]!.value.afterDraw(r);
                 this.emit("afterdraw", r);
             });
         } catch (e) {
@@ -187,11 +196,11 @@ export default class Nova<
     #fixedTick(dt: number) {
         try {
             this.emit("beforefixedtick", dt);
-            for (const sys of this.systems.entries())
-                sys.value.beforeFixedTick(dt);
+            for (let i = 0, list = this.systems.getList(); i < list.length; i++)
+                list[i]!.value.beforeFixedTick(dt);
             this.root.fixedTick(dt);
-            for (const sys of this.systems.entries())
-                sys.value.afterFixedTick(dt);
+            for (let i = 0, list = this.systems.getList(); i < list.length; i++)
+                list[i]!.value.afterFixedTick(dt);
             this.emit("afterfixedtick", dt);
         } catch (e) {
             this.fatalError(e);

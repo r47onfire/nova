@@ -83,7 +83,13 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
         }
     }
     #parent!: GameObj | null;
-    #children: GameObj[] = [];
+    /**
+     * Copy-on-write: adding/removing a child replaces the array, so hot loops
+     * (update/draw) can index-iterate it with no slice copy and no iterator,
+     * and a list being iterated never changes under the loop. Children added
+     * during a frame first update next frame.
+     */
+    #children: readonly GameObj[] = [];
     /** Get all children game objects. */
     get children(): readonly GameObj[] {
         return this.#children;
@@ -94,14 +100,18 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
             this.GAME.fatalError("can't re-parent destroyed object");
         if (this.#parent === newParent) return; // noop
         if (this.#parent) {
-            const c: GameObj[] = this.#parent.#children;
+            const c = this.#parent.#children;
             const i = c.indexOf(this);
-            if (i >= 0) c.splice(i, 1);
+            if (i >= 0)
+                this.#parent.#children = c.slice(0, i).concat(c.slice(i + 1));
         }
         if (newParent) {
             const oldPaused = this.isPaused();
             const oldHidden = this.isHidden();
-            (this.#parent = newParent).#children.push(this);
+            (this.#parent = newParent).#children = [
+                ...newParent.#children,
+                this,
+            ];
             this.#dirtyTransform();
             this.#pausedChanged(oldPaused, this.isPaused());
             this.#hiddenChanged(oldHidden, this.isHidden());
@@ -167,7 +177,8 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
         const recurse = (obj: GameObj, first = false) => {
             obj.emit(eventName);
             if (obj.paused && !first) return;
-            obj.children.forEach((c) => recurse(c));
+            const children = obj.children;
+            for (let i = 0; i < children.length; i++) recurse(children[i]!);
         };
         recurse(this, true);
     }
@@ -177,7 +188,8 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
         const recurse = (obj: GameObj, first = false) => {
             obj.emit(eventName);
             if (obj.hidden && !first) return;
-            obj.children.forEach((c) => recurse(c));
+            const children = obj.children;
+            for (let i = 0; i < children.length; i++) recurse(children[i]!);
         };
         recurse(this, true);
     }
@@ -208,8 +220,7 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
         const c = this.#children;
         const idx = c.indexOf(obj);
         if (idx >= 0) {
-            c.splice(idx, 1);
-            c.push(obj);
+            this.#children = [...c.slice(0, idx), ...c.slice(idx + 1), obj];
         }
         return obj;
     }
@@ -220,8 +231,11 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
     destroy() {
         this.parent = null as any;
         this.id = null;
-        while (this.#children.length) this.#children.pop()!.destroy();
-        [...this.#compStates.keys()].forEach((c) => this.#removeComp(c));
+        const children = this.#children;
+        this.#children = [];
+        for (let i = 0; i < children.length; i++) children[i]!.destroy();
+        const comps = this.#compList;
+        for (let i = 0; i < comps.length; i++) this.#removeComp(comps[i]!.id);
         this.emit("destroy");
     }
     /**
@@ -230,9 +244,8 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
      * If tag is provided, only the children with that tag will be destroyed.
      */
     removeAll(tag?: Tag) {
-        (tag ? this.get(tag) : this.#children.slice()).forEach((c) =>
-            c.destroy(),
-        );
+        const children = tag ? this.get(tag) : this.#children;
+        for (let i = 0; i < children.length; i++) children[i]!.destroy();
     }
     /** If game obj is attached to the scene graph. */
     exists() {
@@ -270,37 +283,48 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
             (this.#parent
                 ? this.#parent.#drawLayerIndex
                 : /*this.GAME.layers.defaultIndex*/ 0);
-        this.#children.slice().forEach((c) => c.update(dt));
-        this.#compStates.forEach((c) => c.update(dt));
+        const children = this.#children;
+        for (let i = 0; i < children.length; i++) children[i]!.update(dt);
+        const comps = this.#compList;
+        for (let i = 0; i < comps.length; i++) comps[i]!.update(dt);
         // TODO: sync appearance to meshes
     }
     fixedTick(dt: number) {
         if (this.paused) return;
         this.emit("fixedupdate", dt);
-        this.#children.slice().forEach((c) => c.fixedTick(dt));
-        this.#compStates.forEach((c) => c.fixedTick(dt));
+        const children = this.#children;
+        for (let i = 0; i < children.length; i++) children[i]!.fixedTick(dt);
+        const comps = this.#compList;
+        for (let i = 0; i < comps.length; i++) comps[i]!.fixedTick(dt);
     }
     /**
      * Draw this game object only using the components and the draw handlers,
      * don't recurse into children
      */
     drawSelf(renderer: Renderer) {
-        this.#compStates.forEach((c) => c.draw(renderer));
+        const comps = this.#compList;
+        for (let i = 0; i < comps.length; i++) comps[i]!.draw(renderer);
         this.emit("draw", renderer);
     }
+    static #compareDrawOrder(o1: GameObj, o2: GameObj): number {
+        return (
+            o1.#drawLayerIndex - o2.#drawLayerIndex ||
+            (o1.zIndex ?? 0) - (o2.zIndex ?? 0)
+        );
+    }
+    /** Scratch for drawTree, reused across frames instead of allocating. */
+    #drawObjects: GameObj[] = [];
     /** Draw this game object and all children, and sort on layer and z-index */
     drawTree(renderer: Renderer) {
         if (this.hidden) return;
-        const objects: GameObj[] = [];
-        this.#children.forEach((c) => {
+        const objects = this.#drawObjects;
+        objects.length = 0;
+        const children = this.#children;
+        for (let i = 0; i < children.length; i++) {
+            const c = children[i]!;
             if (!c.hidden) c.#collect(objects);
-        });
-        objects.sort((o1, o2) => {
-            return (
-                o1.#drawLayerIndex - o2.#drawLayerIndex ||
-                (o1.zIndex ?? 0) - (o2.zIndex ?? 0)
-            );
-        });
+        }
+        objects.sort(GameObjRaw.#compareDrawOrder);
         const stencil = this.stencil;
         if (stencil !== Stencil.NONE) {
             renderer.drawStenciled(
@@ -312,10 +336,11 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
                 },
                 () => {
                     renderer.pushTransform();
-                    objects.forEach((o) => {
+                    for (let i = 0; i < objects.length; i++) {
+                        const o = objects[i]!;
                         renderer.transform = o.#transformMatrix;
                         o.drawSelf(renderer);
-                    });
+                    }
                     renderer.popTransform();
                 },
             );
@@ -323,7 +348,8 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
             renderer.pushMatrix(this.#transformMatrix);
             this.drawSelf(renderer);
             // TODO: handle layers here
-            objects.forEach((obj) => {
+            for (let i = 0; i < objects.length; i++) {
+                const obj = objects[i]!;
                 if (obj.stencil !== Stencil.NONE) {
                     renderer.transform = obj.#parent!.#transformMatrix;
                     obj.drawTree(renderer);
@@ -331,7 +357,7 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
                     renderer.transform = obj.#transformMatrix;
                     obj.drawSelf(renderer);
                 }
-            });
+            }
             renderer.popTransform();
         }
     }
@@ -360,7 +386,9 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
     /** Draw debug info in inspect mode */
     drawInspect(renderer: Renderer) {
         if (this.hidden) return;
-        this.#children.forEach((c) => c.drawInspect(renderer));
+        const children = this.#children;
+        for (let i = 0; i < children.length; i++)
+            children[i]!.drawInspect(renderer);
         this.emit("drawinspect", renderer);
     }
     #transformVersion = 0;
@@ -387,24 +415,29 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
             renderer.transform = this.#transformMatrix;
         }
         this.#treeIndex = nextTreeIndex(tvm);
-        this.#children.forEach((c) => c.#transformTree(renderer, updateNeeded));
+        const children = this.#children;
+        for (let i = 0; i < children.length; i++)
+            children[i]!.#transformTree(renderer, updateNeeded);
         renderer.popTransform();
     }
     #collect(objects: GameObj[]) {
         objects.push(this);
         if (this.stencil !== Stencil.NONE) return;
-        this.#children.forEach((c) => {
+        const children = this.#children;
+        for (let i = 0; i < children.length; i++) {
+            const c = children[i]!;
             if (!c.hidden) c.#collect(objects);
-        });
+        }
     }
-    #compIDs = new Set<CompID>();
     #compStates = new Map<CompID, AlreadyBoundComp>();
+    /** Copy-on-write like #children, for allocation-free hot iteration. */
+    #compList: readonly AlreadyBoundComp[] = [];
     #cleanups: Record<CompID, (() => void)[]> = {};
     #onCurrentCompCleanups: ((gc: () => void) => void)[] = [];
     #addComp(comp: AlreadyBoundComp) {
         const compID = comp.id;
-        this.#compIDs.add(compID);
         this.#compStates.set(compID, comp);
+        this.#compList = [...this.#compList, comp];
         const gc: (() => any)[] = (this.#cleanups[compID] = []);
         for (const name of allCompKeys(comp)) {
             const property = getPropertyDescriptor(comp, name);
@@ -458,17 +491,19 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
         this.emit("use", compID);
     }
     #removeComp(id: CompID) {
-        this.#compIDs.delete(id);
+        const comp = this.#compStates.get(id);
         this.#compStates.delete(id);
+        if (comp) this.#compList = this.#compList.filter((c) => c !== comp);
         this.emit("unuse", id);
         if (this.#cleanups[id]) {
-            this.#cleanups[id].forEach((c) => c());
+            const cleanups = this.#cleanups[id];
+            for (let i = 0; i < cleanups.length; i++) cleanups[i]!();
             delete this.#cleanups[id];
         }
     }
     #checkDependencies(newlyAddedComp: Comp) {
         for (const required of newlyAddedComp.require) {
-            if (!this.#compIDs.has(required)) {
+            if (!this.#compStates.has(required)) {
                 // TODO: auto-add if it's allowed?
                 this.GAME.fatalError(
                     `can't add ${stringify(newlyAddedComp.id)}: ${stringify(required)} is required but not yet added`,
@@ -477,7 +512,9 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
         }
     }
     #checkDependents(id: CompID) {
-        for (const comp of this.#compStates.values()) {
+        const comps = this.#compList;
+        for (let i = 0; i < comps.length; i++) {
+            const comp = comps[i]!;
             if (comp.require && comp.require.includes(id)) {
                 this.GAME.fatalError(
                     `can't remove ${stringify(id)}}: it is required by ${stringify(comp.id)}`,
@@ -578,7 +615,7 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
      */
     tag(tag: Tag | Tag[]) {
         if (isArray(tag)) {
-            tag.forEach((t) => this.tag(t));
+            for (let i = 0; i < tag.length; i++) this.tag(tag[i]!);
             return;
         }
         this.#tags.add(tag);
@@ -600,7 +637,7 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
      */
     untag(tag: Tag | Tag[]) {
         if (isArray(tag)) {
-            tag.forEach((t) => this.untag(t));
+            for (let i = 0; i < tag.length; i++) this.untag(tag[i]!);
             return;
         }
         this.#tags.delete(tag);

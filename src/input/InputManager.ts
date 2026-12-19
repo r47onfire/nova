@@ -83,6 +83,20 @@ export class InputManager<
     #buttonDetector = new ButtonDetector<TButton>();
     #directional = new DirectionalInputMerger<TButton, TStick, TPointer>();
     #game: Nova;
+    // Map.forEach handlers, bound once: an inline arrow in update() would
+    // allocate a closure every frame.
+    #emitHeld = (value: number, name: TButton) => {
+        if (value > 0) this.#game.emit("buttonheld", [name, value]);
+    };
+    #sendBtnValue = (value: number, name: TButton) => {
+        this.#directional.sendBtn(name, value);
+    };
+    #emitDelta = (value: Readonly<Vec2>, name: TStick) => {
+        this.#game.emit("inputdelta", [name, value]);
+    };
+    #emitMoved = (value: Vec2, name: TPointer) => {
+        this.#game.emit("inputpoint", [name, value]);
+    };
     /** Key is keyboard, mouse, gamepad, touch, etc */
     #sources: InputSource[];
     lastInputSrc: InputSourceSemanticType | undefined;
@@ -91,8 +105,7 @@ export class InputManager<
         options: InputManagerOptions<TButton, TStick, TPointer>,
         renderer: Renderer,
     ) {
-        this.#game = game;
-        this.buttons = game.rr.createBuiltin("input/button");
+        this.buttons = (this.#game = game).rr.createBuiltin("input/button");
         this.sticks = game.rr.createBuiltin("input/stick");
         this.pointers = game.rr.createBuiltin("input/pointer");
         this.buttons.on("register", (e) =>
@@ -220,20 +233,12 @@ export class InputManager<
         for (i = 0; i < released.length; i++) {
             this.#game.emit("buttonup", [released[i]!, ,]);
         }
-        down.forEach((value, name) => {
-            if (value > 0) this.#game.emit("buttonheld", [name, value]);
-        });
+        down.forEach(this.#emitHeld);
         // Handle directional
-        this.#buttonDetector.values.forEach((value, name) => {
-            this.#directional.sendBtn(name, value);
-        });
+        this.#buttonDetector.values.forEach(this.#sendBtnValue);
         // TODO: integrate deltas to pointers and clamp to screen
-        this.#directional.deltas.forEach((value, name) => {
-            this.#game.emit("inputdelta", [name, value]);
-        });
-        this.#directional.moved.forEach((value, name) => {
-            this.#game.emit("inputpoint", [name, value]);
-        });
+        this.#directional.deltas.forEach(this.#emitDelta);
+        this.#directional.moved.forEach(this.#emitMoved);
     }
     stop() {
         while (this.#sources.length) this.#sources.pop()!.stop();

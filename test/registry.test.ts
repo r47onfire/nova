@@ -183,4 +183,19 @@ describe("input binding registries", () => {
         input.buttons.remove("mod:dash");
         expect(input.getBtnBinding("mod:dash")).toBeUndefined();
     });
+    test("entryList is a snapshot in registration order", () => {
+        const reg = new Registry<number>("test:thing" as never);
+        reg.register("test:a" as never, 1);
+        reg.register("test:b" as never, 2);
+        const list = reg.getList();
+        expect(list.map((e) => e.value)).toEqual([1, 2]);
+        // Same array until something registers or removes: hot loops over
+        // it allocate nothing.
+        expect(reg.getList()).toBe(list);
+        reg.remove("test:a" as never);
+        reg.register("test:c" as never, 3);
+        // The snapshot being iterated is unchanged by either.
+        expect(list.map((e) => e.value)).toEqual([1, 2]);
+        expect(reg.getList().map((e) => e.value)).toEqual([2, 3]);
+    });
 });

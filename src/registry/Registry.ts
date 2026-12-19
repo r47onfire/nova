@@ -96,6 +96,12 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
     readonly synced: boolean;
     readonly #defaultId: Id | undefined;
     #entries = new Map<Id, Entry<T>>();
+    /**
+     * Entries in registration order, for allocation-free iteration in hot code.
+     * Copy-on-write: register/remove replace the array, so a list someone is
+     * iterating never changes under them.
+     */
+    #entryList: readonly Entry<T>[] = [];
     #gensymCounter = 0;
     #waitingHolders = new Map<Id, Set<Holder<T>>>();
 
@@ -122,6 +128,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         }
         const entry = new Entry(id, value, options.pinned ?? false);
         this.#entries.set(id, entry);
+        this.#entryList = [...this.#entryList, entry];
         const waiting = this.#waitingHolders.get(id);
         if (waiting) {
             for (const holder of waiting) holder.bind(entry);
@@ -148,6 +155,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
             );
         }
         this.#entries.delete(id);
+        this.#entryList = this.#entryList.filter((e) => e !== entry);
         entry.id = null;
         this.emit("remove", entry);
         return true;
@@ -209,6 +217,16 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         return this.#entries.values();
     }
 
+    /**
+     * Entries in registration order as an array, for hot loops: iterate it with
+     * an index loop and nothing allocates (entries() makes an iterator). The
+     * array is a snapshot -- registering or removing during iteration does not
+     * affect the list being iterated.
+     */
+    getList(): readonly Entry<T>[] {
+        return this.#entryList;
+    }
+
     get size(): number {
         return this.#entries.size;
     }
@@ -228,6 +246,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         entry.id = id;
         entry.lastId = id;
         this.#entries.set(id, entry);
+        this.#entryList = [...this.#entryList, entry];
         this.emit("register", entry);
         return id;
     }
