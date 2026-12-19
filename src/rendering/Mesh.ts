@@ -1,4 +1,5 @@
 import { Color, Vec2 } from "@r47onfire/game-math";
+import { sqrt } from "lib0/math.js";
 import { StringMatrix } from "../utils/types";
 import { RenderModifiers } from "./RenderModifiers";
 import { Vertex, VertexFormat } from "./vertex";
@@ -90,7 +91,7 @@ export class Mesh<F extends StringMatrix> {
                 b = pts[(i + 1) % pts.length]!;
             const dx = b.x - a.x,
                 dy = b.y - a.y;
-            const len = dx * dx + dy * dy || 1;
+            const len = sqrt(dx * dx + dy * dy) || 1;
             const nx = (-dy / len) * half,
                 ny = (dx / len) * half;
             const base = this.vertices.length;
