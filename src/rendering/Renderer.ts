@@ -2,12 +2,14 @@ import {
     Circle,
     Color,
     COLOR_BLACK,
+    CompoundShape,
     Ellipse,
     Line,
     M23_IDENTITY,
     M4_IDENTITY,
     Mat23,
     Mat23_copyFrom,
+    Mat23_mul_Mat23_i,
     Mat23_rotateSelf,
     Mat23_scaleSelfV,
     Mat23_transformPointV_m,
@@ -692,7 +694,11 @@ export class Renderer {
     #tempEllipse = new Ellipse(new Vec2(), 0, 0);
     #tempPolygon = new Polygon([new Vec2(), new Vec2(), new Vec2()]);
     #tempLine = new Line(new Vec2(), new Vec2());
-    #tempShapeMeshes: Record<ShapeType, ShapeMesh<any, any>> = {
+    #partOptScratch: DrawShapeOpt = {};
+    #tempShapeMeshes: Record<
+        Exclude<ShapeType, ShapeType.COMPOUND>,
+        ShapeMesh<any, any>
+    > = {
         [ShapeType.CIRCLE]: new CircleMesh(
             this.defaultVertexFormat,
             this.#tempCircle,
@@ -772,6 +778,28 @@ export class Renderer {
      * options adds to that it.
      */
     drawShape(shape: Shape, opt: DrawShapeOpt = {}) {
+        if (shape.type === ShapeType.COMPOUND) {
+            // No CompoundMesh: draw each part under the compound transform.
+            // The opt transform/anchor applies once, to the whole compound.
+            const compound = shape as CompoundShape;
+            const pushed = this.#pushOpt(
+                opt,
+                opt.anchor ? Shape_bbox(shape, this.#bboxRect) : this.#bboxRect,
+            );
+            this.pushTransform();
+            Mat23_mul_Mat23_i(this.#transform, compound.transform);
+            const partOpt = Object.assign(this.#partOptScratch, opt, {
+                pos: undefined,
+                angle: 0,
+                scale: undefined,
+                anchor: undefined,
+            });
+            for (let i = 0; i < compound.parts.length; i++)
+                this.drawShape(compound.parts[i]!, partOpt);
+            this.popTransform();
+            if (pushed) this.popTransform();
+            return;
+        }
         const mesh = this.#tempShapeMeshes[shape.type];
         mesh.shape = shape;
         mesh.color = opt.color;
