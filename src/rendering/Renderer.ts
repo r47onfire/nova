@@ -24,6 +24,8 @@ import {
     Shape_bbox,
     ShapeType,
     Vec2,
+    Vec2_copy,
+    Vec2_isZero,
     Vec2_set,
 } from "@r47onfire/game-math";
 import { from, last } from "lib0/array";
@@ -422,13 +424,14 @@ export class Renderer {
     }
     #startFrame() {
         const gl = this.gl;
+        const { COLOR_BUFFER_BIT } = gl;
         const { r, g, b } = this.backgroundColor;
         gl.clearColor(r, g, b, 1);
         // clear screen
-        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.clear(COLOR_BUFFER_BIT);
         // clear framebuffer
         this.#frameBuffer.bind();
-        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.clear(COLOR_BUFFER_BIT);
         this.#drawCalls = 0;
         // Clear active transform
         this.#transformStackIndex = 0;
@@ -748,20 +751,26 @@ export class Renderer {
      * shape's bounding box; without an anchor, pos is a plain offset. Returns
      * whether a transform was pushed (and so must be popped).
      */
-    #pushOpt(opt: DrawOpt, bbox: Rect): boolean {
+    #pushOpt(opt: DrawOpt, bbox?: Rect): boolean {
         const { pos, angle, scale, anchor } = opt;
-        if (!pos && !angle && scale === undefined && !anchor) return false;
+        if (
+            (!pos || Vec2_isZero(pos)) &&
+            !angle &&
+            (!scale || (typeof scale !== "number" && Vec2_isZero(scale))) &&
+            !anchor
+        )
+            return false;
         this.pushTransform();
-        const t = this.transform;
+        const t = this.#transform;
         if (pos) Mat23_translateSelfV(t, pos);
         if (angle) Mat23_rotateSelf(t, angle);
         if (scale !== undefined) {
             if (typeof scale === "number")
                 Vec2_set(this.#scratchVec, scale, scale);
-            else Vec2_set(this.#scratchVec, scale.x, scale.y);
+            else Vec2_copy(scale, this.#scratchVec);
             Mat23_scaleSelfV(t, this.#scratchVec);
         }
-        if (anchor) {
+        if (anchor && bbox) {
             Vec2_set(
                 this.#scratchVec,
                 -(bbox.pos.x + ((anchor.x + 1) / 2) * bbox.width),
@@ -784,7 +793,7 @@ export class Renderer {
             const compound = shape as CompoundShape;
             const pushed = this.#pushOpt(
                 opt,
-                opt.anchor ? Shape_bbox(shape, this.#bboxRect) : this.#bboxRect,
+                opt.anchor && Shape_bbox(shape, this.#bboxRect),
             );
             this.pushTransform();
             Mat23_mul_Mat23_i(this.#transform, compound.transform);
@@ -811,7 +820,7 @@ export class Renderer {
         this.#applyMod(mesh, opt);
         const pushed = this.#pushOpt(
             opt,
-            opt.anchor ? Shape_bbox(shape, this.#bboxRect) : this.#bboxRect,
+            opt.anchor && Shape_bbox(shape, this.#bboxRect),
         );
         this.drawMesh(mesh);
         if (pushed) this.popTransform();
