@@ -18,7 +18,7 @@ export const tsortComps = <T, U>(
             );
         }
         visiting.add(obj);
-        for (var requiredId of getDepended(obj)) {
+        for (const requiredId of getDepended(obj)) {
             const requiredComponent = componentMap.get(requiredId);
             if (requiredComponent) {
                 visit(requiredComponent);

@@ -23,11 +23,11 @@ export class ButtonDetector<TButton extends InputID> {
             btns.delete(button);
         }
         // install new one
-        for (var b of bindings) {
+        for (const b of bindings) {
             const mods = isString(b) ? [b] : (b as Input[]);
             const committer = mods.pop()!;
             // add checking on the old mod keys
-            for (var m of mods) {
+            for (const m of mods) {
                 modsToClear.delete(m);
                 if (!this.#mods.has(m)) this.#mods.set(m, false);
             }
@@ -60,8 +60,8 @@ export class ButtonDetector<TButton extends InputID> {
         const pressedButtons: TButton[] = [];
         if (commit) {
             const { 0: toCheck, 1: buttonsMap } = commit;
-            options: for (var { 0: button, 1: mods } of buttonsMap.entries()) {
-                for (var mod of toCheck.values()) {
+            options: for (const { 0: button, 1: mods } of buttonsMap.entries()) {
+                for (const mod of toCheck.values()) {
                     if (this.#mods.get(mod) !== mods.includes(mod)) {
                         continue options;
                     }
@@ -83,7 +83,7 @@ export class ButtonDetector<TButton extends InputID> {
         const commit = this.#committers.get(input);
         const canceledButtons: TButton[] = [];
         if (commit) {
-            for (var button of commit[1].keys()) {
+            for (const button of commit[1].keys()) {
                 this.#buttonsUsed.delete(button) &&
                     canceledButtons.push(button);
             }

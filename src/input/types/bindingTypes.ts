@@ -1,10 +1,18 @@
+import type { Id } from "../../registry/Id";
 import { UniqueTuple } from "../../utils/types";
+import type { InputManager } from "../InputManager";
 import { GamepadButton, GamepadStick } from "./Gamepad";
 import { Key } from "./Keys";
 import { MouseButton, MouseInput } from "./Mouse";
 import { TouchInput, TouchPosInput } from "./Touch";
 
-export type InputID = `${string}:${string}`;
+/**
+ * Id of an input binding (button, stick, or pointer) in one of the input
+ * registries on the game's {@link InputManager}. It is a plain registry
+ * {@link Id}; the three kinds live in separate registries, so the same id string
+ * may name a button and a stick without colliding.
+ */
+export type InputID = Id<"nova:input">;
 
 export interface VirtualDirectionalInput<TButton> {
     up?: TButton;

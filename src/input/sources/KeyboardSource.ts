@@ -54,8 +54,8 @@ export class KeyboardSource extends QueuedHTMLEventInputSource {
 }
 
 const convertToKey = (keyText: string) => {
-    var k = KEY_ALIAS[keyText] || keyText.toLowerCase();
-    var text = undefined;
+    let k = KEY_ALIAS[keyText] || keyText.toLowerCase();
+    let text = undefined;
     if (keyText.length === 1) {
         text = keyText;
     }

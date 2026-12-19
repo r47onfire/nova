@@ -5,6 +5,5 @@ tabWidth = 4
 proseWrap = "always"
 jsdoc = true
 ignorePatterns = ["backolon/**"]
-[[fmt.overrides]]
-files = ["test/**"]
-options = { printWidth = 100000000 }
+[test]
+pathIgnorePatterns = ["backolon/**"]

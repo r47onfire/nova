@@ -1,5 +1,5 @@
 import { COLOR_BLUE, EventDispatcher } from "@r47onfire/game-math";
-import type { CompDef } from "./ecs/components/Comp";
+import type { _hascomponents, CompCtor } from "./ecs/components/Comp";
 import { GameObjRaw } from "./ecs/entity/GameObj";
 import { GameObjEvents } from "./ecs/entity/GameObjEvents";
 import { GameObj } from "./ecs/entity/GameObjType";
@@ -76,13 +76,16 @@ export default class Nova<
     TButton extends InputID = InputID,
     TStick extends InputID = InputID,
     TPointer extends InputID = InputID,
-> extends EventDispatcher<GlobalEvents<TButton, TStick, TPointer>> {
+>
+    extends EventDispatcher<GlobalEvents<TButton, TStick, TPointer>>
+    implements _hascomponents
+{
     readonly gfx: Renderer;
     readonly gameId: string;
     /** All registries belonging to this game instance. No global state. */
     readonly rr: RegistryRegistry;
-    /** Component definitions, keyed `${gameId}:component`. */
-    readonly components: Registry<CompDef>;
+    /** Component constructors, keyed `${gameId}:component`. */
+    readonly components: Registry<CompCtor>;
     #timeController: TimeController;
     input: InputManager<TButton, TStick, TPointer>;
     [TRANSFORM_VERSION_MANAGER_SYMBOL] = new GameObjVersionManager();
@@ -93,10 +96,9 @@ export default class Nova<
         this.rr = new RegistryRegistry(
             (this.gameId = options.gameId ?? "nova"),
         );
-        this.components = this.rr.createBuiltin<CompDef>(
-            "component",
-            { synced: true },
-        );
+        this.components = this.rr.createBuiltin<CompCtor>("component", {
+            synced: true,
+        });
         this.input = new InputManager(
             this,
             options,

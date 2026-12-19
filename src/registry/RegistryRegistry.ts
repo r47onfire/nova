@@ -28,10 +28,7 @@ export class RegistryRegistry extends Registry<Registry<unknown>> {
      * namespace: `builtinRegistry("component")` creates a registry with key
      * `${gameId}:component`.
      */
-    createBuiltin<T>(
-        path: string,
-        options: RegistryOptions = {},
-    ): Registry<T> {
+    createBuiltin<T>(path: string, options: RegistryOptions = {}): Registry<T> {
         return this.createRegistry<T>(`${this.gameId}:${path}` as Id, options);
     }
 }

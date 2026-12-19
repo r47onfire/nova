@@ -1,3 +1,5 @@
+import { Strip } from "../../utils/types";
+
 export const GAMEPAD_BUTTONS = [
     "gamepad/north",
     "gamepad/east",
@@ -38,3 +40,23 @@ export type GamepadButton = OrWithIndex<(typeof GAMEPAD_BUTTONS)[number]>;
 export type GamepadStick = OrWithIndex<
     (typeof GAMEPAD_STICKS)[number] | (typeof GAMEPAD_ABS)[number]
 >;
+
+export enum GamepadType {
+    UNKNOWN,
+    PS4,
+    PS5,
+    XBOX,
+    NINTENDO,
+    STEAM,
+}
+
+export type GamepadMapping = {
+    vidPid: [vid: number, pids?: number[]];
+    names: string[];
+    name: string;
+    type: GamepadType;
+    buttons: Record<number, Strip<"gamepad/", GamepadButton>>;
+    sticks: Partial<
+        Record<Strip<"gamepad/", GamepadStick>, { x: number; y: number }>
+    >;
+};

@@ -49,7 +49,7 @@ import {
  */
 export type Tag = Id<"nova:tag">;
 
-var id = 1;
+let id = 1;
 
 export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
     /**
@@ -467,7 +467,7 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
         }
     }
     #checkDependencies(newlyAddedComp: Comp) {
-        for (var required of newlyAddedComp.require) {
+        for (const required of newlyAddedComp.require) {
             if (!this.#compIDs.has(required)) {
                 // TODO: auto-add if it's allowed?
                 this.GAME.fatalError(
@@ -477,7 +477,7 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
         }
     }
     #checkDependents(id: CompID) {
-        for (var comp of this.#compStates.values()) {
+        for (const comp of this.#compStates.values()) {
             if (comp.require && comp.require.includes(id)) {
                 this.GAME.fatalError(
                     `can't remove ${stringify(id)}}: it is required by ${stringify(comp.id)}`,

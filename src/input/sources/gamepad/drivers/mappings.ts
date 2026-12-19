@@ -1,4 +1,4 @@
-import { GamepadMapping, GamepadType } from "../GamepadSource";
+import { GamepadMapping, GamepadType } from "../../../types/Gamepad";
 import { HIDAssignedNumber } from "./HIDNumbers";
 
 export const DEFAULT_MAPPING: GamepadMapping = {

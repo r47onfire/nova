@@ -136,8 +136,8 @@ export class Shader<T extends VertexFormat<any>> {
         gl.bufferData(ARRAY_BUFFER, 4 * maxVert, DYNAMIC_DRAW);
         gl.bindBuffer(ELEMENT_ARRAY_BUFFER, ibo);
         gl.bufferData(ELEMENT_ARRAY_BUFFER, 4 * maxIndex, DYNAMIC_DRAW);
-        var offset = 0;
-        for (var i = 0; i < vFmt.length; i++) {
+        let offset = 0;
+        for (let i = 0; i < vFmt.length; i++) {
             // For VAO
             const { attr, fields } = vFmt[i]!;
             gl.enableVertexAttribArray(gl.getAttribLocation(prog, attr));
@@ -270,8 +270,8 @@ export const createShaderFromDefaultTemplate = (
     maxVertices: number,
     maxIndices: number,
 ): Shader<any> => {
-    var vert = vertTemplate.default;
-    var frag = fragTemplate.default;
+    let vert = vertTemplate.default;
+    let frag = fragTemplate.default;
     if (userVert) {
         vert = vert.replace(/vec4 vert\(.+?\)\s*\{.+?\}/, userVert);
     }

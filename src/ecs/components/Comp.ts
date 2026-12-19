@@ -2,33 +2,38 @@ import type { Holder, Id, Registry } from "../../registry";
 import { Renderer } from "../../rendering/Renderer";
 import { GameObj } from "../entity/GameObjType";
 
+export interface _hascomponents {
+    components: Registry<CompCtor>;
+}
+
 /** Id of a component definition in the nova:component registry. */
 export type CompID = Id<"nova:component">;
 
 /**
- * A component definition: what a mod registers, as opposed to a Comp instance
- * on a game object. Definitions live in the registry so saves can name a
- * component by id and reconstruct it through `create`; if the defining mod is
- * gone, the save's state blob is preserved by a placeholder until the
- * definition registers again.
+ * A component constructor: what a mod registers, as opposed to a Comp instance
+ * on a game object. Constructors live in the registry so saves can name a
+ * component by id and reconstruct it; if the defining mod is gone, the save's
+ * state blob is preserved by a placeholder until it registers again.
+ *
+ * There is deliberately no definition wrapper carrying `require`: requirements
+ * (including the trait requirements of #18) live on the Comp instance and are
+ * checked when it is added to a game object, since only then is it known which
+ * object it is being added to and what that object already provides.
  */
-export interface CompDef {
-    require?: CompID[];
-    create: (...args: any[]) => Comp;
-}
+export type CompCtor = new (...args: any[]) => Comp;
 
 /**
- * Register a component definition in a game's component registry
+ * Register a component constructor in a game's component registry
  * (`game.components`, keyed `${gameId}:component`) and return a holder for it.
  * Registries live on the Nova/GAME object, not in module globals, so the game
  * is an explicit parameter.
  */
 export function defineComp(
-    game: { components: Registry<CompDef> },
+    game: _hascomponents,
     id: CompID,
-    def: CompDef,
-): Holder<CompDef> {
-    return game.components.register(id, def);
+    ctor: CompCtor,
+): Holder<CompCtor> {
+    return game.components.register(id, ctor);
 }
 
 export abstract class Comp {

@@ -2,7 +2,7 @@
     "compilerOptions": {
         "noEmit": true,
         "target": "ESNext",
-        "esModuleInterop": true,
+        "skipLibCheck": true,
         "resolveJsonModule": true,
         "strict": true,
         "noUncheckedIndexedAccess": true,

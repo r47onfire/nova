@@ -222,7 +222,7 @@ export class Renderer {
 
         this.push(StackKind.VIEWPORT, { x: 0, y: 0, w, h });
 
-        var { offsetWidth: lastWidth, offsetHeight: lastHeight } = canvas;
+        let { offsetWidth: lastWidth, offsetHeight: lastHeight } = canvas;
         (this.#resizeObserver = new ResizeObserver((_) => {
             if (
                 lastWidth === canvas.offsetWidth &&
@@ -382,9 +382,9 @@ export class Renderer {
             this.#namedTextures.get(mod.tex!)?.[1] ?? new Quad(0, 0, 1, 1);
         const startVLength = this.#vertexDataQueue.length;
         const data: number[] = [];
-        for (var v = 0; v < vertices.length; v++) {
+        for (let v = 0; v < vertices.length; v++) {
             const vertex = vertices[v]!;
-            for (var p = 0; p < format.length; p++) {
+            for (let p = 0; p < format.length; p++) {
                 const { fields, fill, transform } = format[p]!;
                 for (var i = 0; i < fields.length; i++) {
                     const field = fields[i]!;
@@ -444,7 +444,7 @@ export class Renderer {
         const allIndices = this.#indexQueue;
         const verticesChunk: number[] = [];
         const indicesChunk: number[] = [];
-        var lengthsIndex = 0,
+        let lengthsIndex = 0,
             verticesIndex = 0,
             indicesIndex = 0;
         for (; lengthsIndex < chunkLengths.length;) {
@@ -546,7 +546,7 @@ export class Renderer {
         if (!texInfo) return [-1, null, null];
         const tex = texInfo[0],
             quad = texInfo[1];
-        var n = this.#textureNumberMap.get(tex);
+        let n = this.#textureNumberMap.get(tex);
 
         if (n === undefined) {
             // Assign new unit

@@ -4,41 +4,12 @@ import {
     GAMEPAD_ABS,
     GAMEPAD_BUTTONS,
     GAMEPAD_STICKS,
-    GamepadButton,
-    GamepadStick,
+    GamepadMapping,
 } from "../../types/Gamepad";
 import { EventList, HTMLEventInputSource } from "../HTMLEventInputSource";
 import { InputEventEntry, InputType } from "../InputSource";
 import { WrappedGamepad } from "./WrappedGamepad";
 
-type Strip<
-    P extends string,
-    S extends string,
-> = S extends `${P}${infer U}:${number}`
-    ? U
-    : S extends `${P}${infer U}`
-      ? U
-      : never;
-
-export enum GamepadType {
-    UNKNOWN,
-    PS4,
-    PS5,
-    XBOX,
-    NINTENDO,
-    STEAM,
-}
-
-export type GamepadMapping = {
-    vidPid: [vid: number, pids?: number[]];
-    names: string[];
-    name: string;
-    type: GamepadType;
-    buttons: Record<number, Strip<"gamepad/", GamepadButton>>;
-    sticks: Partial<
-        Record<Strip<"gamepad/", GamepadStick>, { x: number; y: number }>
-    >;
-};
 
 export interface GamepadOptions {
     gamepadDeadzone?: number;
@@ -62,7 +33,7 @@ export class GamepadSource extends HTMLEventInputSource {
             [InputType.POINTER]: [],
         };
         const allGamepads = navigator.getGamepads();
-        var i;
+        let i;
         for (i = 0; i < allGamepads.length; i++) {
             if (allGamepads[i] && !this.#gamepads[i]) {
                 this.#connectGamepad(allGamepads[i]!);
@@ -127,7 +98,7 @@ const pushAllWithAndWithoutIndex = <T extends InputEventEntry<any>>(
     target: T[],
     source: T[],
 ) => {
-    for (var i = 0; i < source.length; i++) {
+    for (let i = 0; i < source.length; i++) {
         const entry = source[i]!;
         const { 0: type, 1: name, 2: value, 3: aux } = entry;
         target.push(entry);

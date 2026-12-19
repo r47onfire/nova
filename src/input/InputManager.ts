@@ -1,6 +1,7 @@
 import { V2_ZERO, Vec2 } from "@r47onfire/game-math";
 import { keys } from "lib0/object";
 import Nova from "..";
+import { Registry } from "../registry/Registry";
 import { Renderer } from "../rendering/Renderer";
 import { ButtonDetector } from "./ButtonDetector";
 import { DirectionalInputMerger } from "./DirectionalInputMerger";
@@ -69,7 +70,17 @@ export class InputManager<
     TStick extends InputID,
     TPointer extends InputID,
 > {
-    #buttons = new ButtonDetector<TButton>();
+    /**
+     * The binding registries (along with {@link sticks} and {@link pointers}),
+     * keyed `${gameId}:input/button` (etc). They are the source of truth for
+     * bindings: registering applies the binding, removing unbinds it, so a mod
+     * can add or yank its inputs at runtime by registering directly. Not synced
+     * -- bindings are local player settings.
+     */
+    readonly buttons: Registry<ButtonCombo[]>;
+    readonly sticks: Registry<(Input | VirtualDirectionalInput<TButton>)[]>;
+    readonly pointers: Registry<Input[]>;
+    #buttonDetector = new ButtonDetector<TButton>();
     #directional = new DirectionalInputMerger<TButton, TStick, TPointer>();
     #game: Nova;
     /** Key is keyboard, mouse, gamepad, touch, etc */
@@ -81,26 +92,43 @@ export class InputManager<
         renderer: Renderer,
     ) {
         this.#game = game;
-        var i: number;
+        this.buttons = game.rr.createBuiltin("input/button");
+        this.sticks = game.rr.createBuiltin("input/stick");
+        this.pointers = game.rr.createBuiltin("input/pointer");
+        this.buttons.on("register", (e) =>
+            this.#buttonDetector.bind(e.id as TButton, e.value),
+        );
+        this.buttons.on("remove", (e) =>
+            this.#buttonDetector.bind(e.lastId as TButton, []),
+        );
+        this.sticks.on("register", (e) =>
+            this.#directional.bindDir(e.id as TStick, e.value),
+        );
+        this.sticks.on("remove", (e) =>
+            this.#directional.bindDir(e.lastId as TStick, []),
+        );
+        this.pointers.on("register", (e) =>
+            this.#directional.bindPos(e.id as TPointer, e.value),
+        );
+        this.pointers.on("remove", (e) =>
+            this.#directional.bindPos(e.lastId as TPointer, []),
+        );
+        let i: number;
         const { buttons, sticks, pointers } = options;
         if (buttons) {
-            const buttonNames = keys(
-                (this.#buttonBindings = buttons),
-            ) as TButton[];
+            const buttonNames = keys(buttons) as TButton[];
             for (i = 0; i < buttonNames.length; i++) {
                 this.bindBtn(buttonNames[i]!, buttons[buttonNames[i]!]);
             }
         }
         if (sticks) {
-            const stickNames = keys((this.#dirBindings = sticks)) as TStick[];
+            const stickNames = keys(sticks) as TStick[];
             for (i = 0; i < stickNames.length; i++) {
                 this.bindDir(stickNames[i]!, sticks[stickNames[i]!]);
             }
         }
         if (pointers) {
-            const pointerNames = keys(
-                (this.#posBindings = pointers),
-            ) as TPointer[];
+            const pointerNames = keys(pointers) as TPointer[];
             for (i = 0; i < pointerNames.length; i++) {
                 this.bindPos(pointerNames[i]!, pointers[pointerNames[i]!]);
             }
@@ -114,49 +142,47 @@ export class InputManager<
             new GamepadSource(game, options),
         ];
     }
-    #buttonBindings: Partial<Record<TButton, ButtonCombo[]>> = {};
+    /** Bind (or rebind) a button. */
     bindBtn(button: TButton, binding: ButtonCombo[]) {
-        this.#buttons.bind(button, binding);
-        this.#buttonBindings[button] = binding;
+        this.buttons.remove(button);
+        this.buttons.register(button, binding);
     }
     getBtnBinding(button: TButton) {
-        return this.#buttonBindings[button];
+        return this.buttons.get(button);
     }
     getBtnValue(button: TButton) {
-        return this.#buttons.values.get(button) ?? 0;
+        return this.#buttonDetector.values.get(button) ?? 0;
     }
-    #dirBindings: Partial<
-        Record<TStick, (Input | VirtualDirectionalInput<TButton>)[]>
-    > = {};
+    /** Bind (or rebind) a stick. */
     bindDir(
         stick: TStick,
         binding: (Input | VirtualDirectionalInput<TButton>)[],
     ) {
-        this.#directional.bindDir(stick, binding);
-        this.#dirBindings[stick] = binding;
+        this.sticks.remove(stick);
+        this.sticks.register(stick, binding);
     }
     getDirBinding(stick: TStick) {
-        return this.#dirBindings[stick];
+        return this.sticks.get(stick);
     }
     getDirValue(stick: TStick) {
         return this.#directional.deltas.get(stick) ?? V2_ZERO;
     }
-    #posBindings: Partial<Record<TPointer, Input[]>> = {};
+    /** Bind (or rebind) a pointer. */
     bindPos(pointer: TPointer, binding: Input[]) {
-        this.#directional.bindPos(pointer, binding);
-        this.#posBindings[pointer] = binding;
+        this.pointers.remove(pointer);
+        this.pointers.register(pointer, binding);
     }
     getPosBinding(pointer: TPointer) {
-        return this.#posBindings[pointer];
+        return this.pointers.get(pointer);
     }
     getPosValue(pointer: TPointer) {
         return this.#directional.positions.get(pointer) ?? V2_ZERO;
     }
     update(dt: number, width: number, height: number) {
-        this.#buttons.reset();
+        this.#buttonDetector.reset();
         this.#directional.reset();
         // Feed all the accumulated inputs
-        var i: number, j: number;
+        let i: number, j: number;
         const sources = this.#sources;
         for (i = 0; i < sources.length; i++) {
             const source = sources[i]!;
@@ -168,7 +194,7 @@ export class InputManager<
             for (j = 0; j < buttonEvents.length; j++) {
                 const { 0: type, 1: key, 2: value, 3: text } = buttonEvents[j]!;
                 if (type) this.lastInputSrc = type;
-                this.#buttons.send(key, value);
+                this.#buttonDetector.send(key, value);
                 if (text) this.#game.emit("inputkey", text);
             }
             for (j = 0; j < directionalEvents.length; j++) {
@@ -183,7 +209,11 @@ export class InputManager<
             }
         }
         // Handle buttons
-        const { 0: pressed, 1: released, 2: down } = this.#buttons.result;
+        const {
+            0: pressed,
+            1: released,
+            2: down,
+        } = this.#buttonDetector.result;
         for (i = 0; i < pressed.length; i++) {
             this.#game.emit("buttondown", [pressed[i]!, ,]);
         }
@@ -194,10 +224,10 @@ export class InputManager<
             if (value > 0) this.#game.emit("buttonheld", [name, value]);
         });
         // Handle directional
-        this.#buttons.values.forEach((value, name) => {
+        this.#buttonDetector.values.forEach((value, name) => {
             this.#directional.sendBtn(name, value);
         });
-        // TODO: integrate
+        // TODO: integrate deltas to pointers and clamp to screen
         this.#directional.deltas.forEach((value, name) => {
             this.#game.emit("inputdelta", [name, value]);
         });

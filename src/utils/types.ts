@@ -37,3 +37,12 @@ export type UniqueTuple<
       }[Exclude<T, Acc[number]>];
 
 export type StringMatrix = string[][];
+
+export type Strip<
+    P extends string,
+    S extends string,
+> = S extends `${P}${infer U}:${number}`
+    ? U
+    : S extends `${P}${infer U}`
+      ? U
+      : never;

@@ -1,8 +1,8 @@
 import { Vec2, Vec2_length_squared, Vec2_set } from "@r47onfire/game-math";
 import { keys } from "lib0/object";
-import { GamepadButton } from "../../../types/Gamepad";
+import { GamepadButton, GamepadMapping } from "../../../types/Gamepad";
 import { InputEventEntry, InputType } from "../../InputSource";
-import { GamepadMapping, GamepadOptions } from "../GamepadSource";
+import { GamepadOptions } from "../../gamepad/GamepadSource";
 import { WrappedGamepad } from "../WrappedGamepad";
 import { GamepadDriver } from "./GamepadDriver";
 import { extractVidPid } from "./HIDNumbers";
@@ -23,7 +23,7 @@ export class WebGamepadAPIDriver extends GamepadDriver {
         const browserGamepad = navigator.getGamepads()[this.index];
         if (!browserGamepad || !browserGamepad.connected) return;
         const map = this.#map;
-        var i;
+        let i;
         for (i = 0; i < browserGamepad.buttons.length; i++) {
             const gamepadBtn = map.buttons[i]!;
             // TODO: touched? : possibly could be supported on 2026 steam controller and I don't have one :(
@@ -75,7 +75,7 @@ const findMapping = (gamepadID: string, customMappings?: GamepadMapping[]) => {
 
 const findMappingIn = (id: string, mappings: GamepadMapping[]) => {
     id = id.toLowerCase();
-    for (var mapping of mappings) {
+    for (const mapping of mappings) {
         if (mappingMatches(id, mapping)) return mapping;
     }
     return null;

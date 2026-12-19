@@ -34,7 +34,7 @@ export class TouchSource extends QueuedHTMLEventInputSource {
         e.preventDefault();
         const { x, y } = this.canvas.getBoundingClientRect();
         const touches = e.changedTouches;
-        for (var i = 0; i < touches.length; i++) {
+        for (let i = 0; i < touches.length; i++) {
             const { identifier, clientX, clientY } = touches[i]!;
             const index = this.#identify(identifier);
             const pos = this.#renderer.canvasToScreen(

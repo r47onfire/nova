@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { Comp, defineComp, type CompDef } from "../src/ecs/components/Comp";
+import { Comp, defineComp, type CompCtor } from "../src/ecs/components/Comp";
+import { InputManager } from "../src/input/InputManager";
+import type { InputID } from "../src/input/types/bindingTypes";
 import { ORPHAN_NAMESPACE, Registry, TagSet } from "../src/registry";
 import { RegistryRegistry } from "../src/registry/RegistryRegistry";
 
@@ -113,7 +115,10 @@ describe("root registry and tags", () => {
     test("tag set resolves registered members, skips missing", () => {
         const reg = new Registry<string>("test:tiles");
         reg.register("test:stone", "stone");
-        const climbable = new TagSet(reg, "#test:climbable", ["test:stone", "test:gone"]);
+        const climbable = new TagSet(reg, "#test:climbable", [
+            "test:stone",
+            "test:gone",
+        ]);
         expect(climbable.has("test:stone")).toBe(true);
         expect(climbable.getAll().map((e) => e.value)).toEqual(["stone"]);
         climbable.clear();
@@ -121,8 +126,8 @@ describe("root registry and tags", () => {
     });
 });
 
-describe("component definitions", () => {
-    test("defineComp registers a definition that creates comps", () => {
+describe("component constructors", () => {
+    test("defineComp registers the constructor itself", () => {
         class Widget extends Comp {
             constructor() {
                 super("test:widget");
@@ -130,16 +135,52 @@ describe("component definitions", () => {
         }
         const scope = new RegistryRegistry("test");
         const game = {
-            components: scope.createBuiltin<CompDef>("component", {
+            components: scope.createBuiltin<CompCtor>("component", {
                 synced: true,
             }),
         };
-        const holder = defineComp(game, "test:widget", {
-            require: [],
-            create: () => new Widget(),
-        });
-        expect(holder.get().create()).toBeInstanceOf(Widget);
-        expect(game.components.get("test:widget")).toBe(holder.get());
+        const holder = defineComp(game, "test:widget", Widget);
+        expect(holder.get()).toBe(Widget);
+        expect(game.components.get("test:widget")).toBe(Widget);
         expect(game.components.key).toBe("test:component" as never);
+    });
+});
+
+describe("input binding registries", () => {
+    test("bindings register, rebind, and remove through the registries", () => {
+        const fakeTarget = {
+            addEventListener() {},
+            removeEventListener() {},
+        };
+        (globalThis as any).document = (globalThis as any).window = fakeTarget;
+        const scope = new RegistryRegistry("test");
+        const input = new InputManager<
+            "test:jump" | "mod:dash",
+            InputID,
+            InputID
+        >(
+            { rr: scope } as never,
+            { buttons: { "test:jump": ["key/space"] } } as never,
+            { canvas: fakeTarget } as never,
+        );
+        expect(input.buttons.key).toBe("test:input/button" as never);
+        expect(input.sticks.key).toBe("test:input/stick" as never);
+        expect(input.pointers.key).toBe("test:input/pointer" as never);
+        expect(scope.get("test:input/button")).toBe(input.buttons as never);
+        expect(input.getBtnBinding("test:jump")).toEqual(["key/space"]);
+
+        // Direct registration, as a mod would do.
+        input.buttons.register("mod:dash", ["key/shift"]);
+        expect(input.getBtnBinding("mod:dash")).toEqual(["key/shift"]);
+
+        // Rebinding orphans the old entry instead of throwing.
+        const old = input.buttons.entry("test:jump")!;
+        input.bindBtn("test:jump", ["key/w"]);
+        expect(old.orphaned).toBe(true);
+        expect(input.getBtnBinding("test:jump")).toEqual(["key/w"]);
+
+        // Removal unbinds.
+        input.buttons.remove("mod:dash");
+        expect(input.getBtnBinding("mod:dash")).toBeUndefined();
     });
 });
