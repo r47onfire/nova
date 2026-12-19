@@ -1,7 +1,30 @@
+import { createRegistry, type Holder, type Id } from "../../registry";
 import { Renderer } from "../../rendering/Renderer";
 import { GameObj } from "../entity/GameObjType";
 
-export type CompID = `${string}:${string}`;
+/** Id of a component definition in the nova:component registry. */
+export type CompID = Id<"nova:component">;
+
+/**
+ * A component definition: what a mod registers, as opposed to a Comp instance
+ * on a game object. Definitions live in the registry so saves can name a
+ * component by id and reconstruct it through `create`; if the defining mod is
+ * gone, the save's state blob is preserved by a placeholder until the
+ * definition registers again.
+ */
+export interface CompDef {
+    require?: CompID[];
+    create: (...args: any[]) => Comp;
+}
+
+export const componentRegistry = createRegistry<CompDef>("nova:component", {
+    synced: true,
+});
+
+/** Register a component definition and return a holder for it. */
+export function defineComp(id: CompID, def: CompDef): Holder<CompDef> {
+    return componentRegistry.register(id, def);
+}
 
 export abstract class Comp {
     constructor(
@@ -28,34 +51,30 @@ export abstract class Comp {
     //     this.GAME.bluescreen("missing component getState()");
     // }
 }
-
-const getPrototypeOf = Object.getPrototypeOf;
-export const allCompKeys = (comp: Comp): string[] => {
+export const allCompKeys = (comp: Comp): (string | symbol)[] => {
     const allKeys = [];
     while (comp !== Comp.prototype) {
         allKeys.push(
-            ...Object.getOwnPropertyNames(comp).filter(
-                (x) => x !== "constructor",
-            ),
+            ...Reflect.ownKeys(comp).filter((x) => x !== "constructor"),
         );
-        comp = getPrototypeOf(comp);
+        comp = Reflect.getPrototypeOf(comp) as Comp;
     }
     return allKeys;
 };
 
 export const getPropertyDescriptor = (
     obj: any,
-    name: string,
+    name: PropertyKey,
 ): PropertyDescriptor | null => {
     while (obj) {
-        const descriptor = Object.getOwnPropertyDescriptor(obj, name);
+        const descriptor = Reflect.getOwnPropertyDescriptor(obj, name);
         if (descriptor) return descriptor;
-        obj = getPrototypeOf(obj);
+        obj = Reflect.getPrototypeOf(obj);
     }
     return null;
 };
 
-export const isCompDescriptor = (property: string) => {
+export const isCompDescriptor = (property: PropertyKey) => {
     return (
         property === "id" ||
         property === "require" ||

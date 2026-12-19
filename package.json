@@ -12,8 +12,8 @@
         "dev": "bun run --parallel \"dev:*\"",
         "dev:serve": "python3 -m http.server -d docs",
         "dev:watch": "bun nodemon -e js,json,ts,css,md,html -i docs -w src -w website -w scripts --exec \"bun run build:website\"",
-        "test": "bun test",
-        "test:watch": "bun test --watch",
+        "test": "bun test --only-failures",
+        "test:watch": "bun run test --watch",
         "prepare": "bun run build --minify",
         "clean-dist": "rm -rf dist/*",
         "clean-docs": "rm -rf docs/*"

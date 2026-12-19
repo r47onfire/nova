@@ -33,6 +33,7 @@ import {
     isCompDescriptor,
     type CompID,
 } from "../components/Comp";
+import type { Id } from "../../registry/Id";
 import { type GameObjEvents } from "./GameObjEvents";
 import { type GameObj } from "./GameObjType";
 import {
@@ -42,7 +43,11 @@ import {
     transformNeedsUpdate,
 } from "./VersionManager";
 
-export type Tag = `#${string}:${string}`;
+/**
+ * A per-object label. Plain id, no `#`: the `#namespace:path` spelling is
+ * reserved for registry tag sets (see src/registry/tags.ts).
+ */
+export type Tag = Id<"nova:tag">;
 
 var id = 1;
 
@@ -489,7 +494,7 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
      *
      *     // Add opacity
      *     obj.use(opacity(0.5));
-     *     ```
+     *     ```;
      */
     use<T extends Comp>(comp: T): asserts this is GameObj<T> {
         if (!comp || typeof comp !== "object") {
@@ -508,7 +513,7 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
      *     ```js
      *     // Remove sprite component
      *     obj.unuse("nova:sprite");
-     *     ```
+     *     ```;
      */
     unuse(id: CompID) {
         if (!this.has(id)) return;
@@ -528,7 +533,7 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
      *     // Check if game object has tags
      *     obj.has(["nova:sprite", "nova:area"]); // true if obj has both components, false otherwise
      *     obj.has(["nova:sprite", "nova:area"], false); // false if obj has neither component, true otherwise
-     *     ```
+     *     ```;
      *
      * @param compList - The component id(s) to check.
      * @param all - Whether to return true if the object has all the components
@@ -563,11 +568,11 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
      * @example
      *     ```js
      *     // add enemy tag
-     *     obj.tag("#game:enemy");
+     *     obj.tag("game:enemy");
      *
      *     // add multiple tags
-     *     obj.tag(["#game:enemy", "#game:boss"]);
-     *     ```
+     *     obj.tag(["game:enemy", "game:boss"]);
+     *     ```;
      *
      * @param tag - The tag(s) to add.
      */
@@ -585,11 +590,11 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
      * @example
      *     ```js
      *     // remove enemy tag
-     *     obj.untag("#game:enemy");
+     *     obj.untag("game:enemy");
      *
      *     // remove multiple tags
-     *     obj.untag(["#game:enemy", "#game:boss"]);
-     *     ```
+     *     obj.untag(["game:enemy", "game:boss"]);
+     *     ```;
      *
      * @param tag - The tag(s) to remove.
      */
