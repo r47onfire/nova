@@ -16,6 +16,7 @@ import {
     Mat23_translateSelfV,
     Mat4,
     Point,
+    Points_bbox,
     Polygon,
     Quad,
     Quad_UNIT,
@@ -881,22 +882,7 @@ export class Renderer {
         mesh.color = opt.color;
         this.#applyMod(mesh, opt);
         if (opt.anchor) {
-            // TODO: use Polygon_bbox()?
-            let x0 = Infinity,
-                y0 = Infinity,
-                x1 = -Infinity,
-                y1 = -Infinity;
-            for (let i = 0; i < opt.pts.length; i++) {
-                const p = opt.pts[i]!;
-                if (p.x < x0) x0 = p.x;
-                if (p.y < y0) y0 = p.y;
-                if (p.x > x1) x1 = p.x;
-                if (p.y > y1) y1 = p.y;
-            }
-            this.#bboxRect.pos.x = x0;
-            this.#bboxRect.pos.y = y0;
-            this.#bboxRect.width = x1 - x0;
-            this.#bboxRect.height = y1 - y0;
+            Points_bbox(opt.pts, this.#bboxRect);
         }
         const pushed = this.#pushOpt(opt, this.#bboxRect);
         this.drawMesh(mesh);
