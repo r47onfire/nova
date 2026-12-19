@@ -1,4 +1,4 @@
-import { createRegistry, type Holder, type Id } from "../../registry";
+import type { Holder, Id, Registry } from "../../registry";
 import { Renderer } from "../../rendering/Renderer";
 import { GameObj } from "../entity/GameObjType";
 
@@ -17,13 +17,18 @@ export interface CompDef {
     create: (...args: any[]) => Comp;
 }
 
-export const componentRegistry = createRegistry<CompDef>("nova:component", {
-    synced: true,
-});
-
-/** Register a component definition and return a holder for it. */
-export function defineComp(id: CompID, def: CompDef): Holder<CompDef> {
-    return componentRegistry.register(id, def);
+/**
+ * Register a component definition in a game's component registry
+ * (`game.components`, keyed `${gameId}:component`) and return a holder for it.
+ * Registries live on the Nova/GAME object, not in module globals, so the game
+ * is an explicit parameter.
+ */
+export function defineComp(
+    game: { components: Registry<CompDef> },
+    id: CompID,
+    def: CompDef,
+): Holder<CompDef> {
+    return game.components.register(id, def);
 }
 
 export abstract class Comp {

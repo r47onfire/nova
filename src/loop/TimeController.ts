@@ -49,7 +49,7 @@ export class TimeController {
     }
     #lastTime = 0;
     #loopID: number | null = null;
-    shouldStop = false;
+    #shouldStop = false;
     #updateAccumulator = 0;
     #fixedUpdateAccumulator = 0;
     dt = 0;
@@ -59,8 +59,8 @@ export class TimeController {
         fixedUpdate: (dt: number) => void,
         update: (dt: number) => void,
     ) {
-        if (this.shouldStop) {
-            this.shouldStop = false;
+        if (this.#shouldStop) {
+            this.#shouldStop = false;
             return;
         }
         if (isVisible()) {
@@ -96,19 +96,22 @@ export class TimeController {
             this.#frameCallback(t, fixedUpdate, update),
         );
     }
-    destroy() {
-        this.shouldStop = true;
+    stop() {
+        this.#shouldStop = true;
         document.removeEventListener(
             "visibilitychange",
             this.#visibilityListener,
         );
     }
-    visible = true;
+    #visible = true;
+    get visible() {
+        return this.#visible;
+    }
     #visibilityListener = () => {
         // prevent a surge of dt when switch back after the tab being hidden for a while
         this.#game.emit(
             "visibilitychange",
-            (this.visible = isVisible()) && (this.#skipping = true),
+            (this.#visible = isVisible()) && (this.#skipping = true),
         );
     };
 }

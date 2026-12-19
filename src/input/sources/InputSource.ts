@@ -21,5 +21,5 @@ export type InputEventEntry<T extends InputType> = [
 export abstract class InputSource {
     abstract readonly options: Readonly<Record<InputType, readonly Input[]>>;
     abstract poll(): { [T in InputType]: InputEventEntry<T>[] };
-    abstract destroy(): void;
+    abstract stop(): void;
 }

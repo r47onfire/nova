@@ -32,6 +32,7 @@
         "nodemon": "^3.1.14"
     },
     "dependencies": {
+        "@r47onfire/backolon": "file:backolon",
         "@r47onfire/game-math": "github:r47onfire/game-math",
         "lib0": "^0.2.121"
     },

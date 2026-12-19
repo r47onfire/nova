@@ -14,7 +14,7 @@ export abstract class HTMLEventInputSource extends InputSource {
     protected canvasEv: EventList<HTMLElementEventMap> = {};
     protected docEv: EventList<DocumentEventMap> = {};
     protected winEv: EventList<WindowEventMap> = {};
-    destroy() {
+    stop() {
         this.#bindOrUnbind("removeEventListener");
     }
     #bindOrUnbind(key: "addEventListener" | "removeEventListener") {

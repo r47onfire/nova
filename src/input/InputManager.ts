@@ -205,7 +205,7 @@ export class InputManager<
             this.#game.emit("inputpoint", [name, value]);
         });
     }
-    destroy() {
-        while (this.#sources.length) this.#sources.pop()!.destroy();
+    stop() {
+        while (this.#sources.length) this.#sources.pop()!.stop();
     }
 }

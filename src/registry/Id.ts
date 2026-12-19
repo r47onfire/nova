@@ -58,10 +58,3 @@ export function validateId(
         );
     }
 }
-
-let gensymCounter = 0;
-
-/** A fresh id in the reserved orphan namespace. */
-export function gensymId<R extends string = string>(): Id<R> {
-    return `${ORPHAN_NAMESPACE}:${gensymCounter++}` as Id<R>;
-}

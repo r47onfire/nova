@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { Comp, componentRegistry, defineComp } from "../src/ecs/components/Comp";
-import { createRegistry, ORPHAN_NAMESPACE, Registry, registryRegistry, TagSet } from "../src/registry";
+import { Comp, defineComp, type CompDef } from "../src/ecs/components/Comp";
+import { ORPHAN_NAMESPACE, Registry, TagSet } from "../src/registry";
+import { RegistryRegistry } from "../src/registry/RegistryRegistry";
 
 describe("dynamic registry", () => {
     test("register and get", () => {
@@ -88,9 +89,25 @@ describe("dynamic registry", () => {
 });
 
 describe("root registry and tags", () => {
-    test("createRegistry registers into the root registry", () => {
-        const reg = createRegistry<string>("test:custom");
-        expect(registryRegistry.get("test:custom")).toBe(reg as never);
+    test("createRegistry registers into the scope's registryRegistry", () => {
+        const scope = new RegistryRegistry("test");
+        const reg = scope.createRegistry<string>("test:custom");
+        expect(scope.get("test:custom")).toBe(reg as never);
+        expect(scope.get("test:custom")).toBe(reg as never);
+    });
+
+    test("registryRegistry and builtins are namespaced by game id", () => {
+        const scope = new RegistryRegistry("aelith");
+        expect(scope.key).toBe("aelith:root" as never);
+        const components = scope.createBuiltin("component");
+        expect(components.key).toBe("aelith:component" as never);
+    });
+
+    test("scopes do not share state", () => {
+        const a = new RegistryRegistry("a");
+        const b = new RegistryRegistry("b");
+        a.createRegistry<string>("test:custom").register("test:x", "x");
+        expect(b.get("test:custom")).toBeUndefined();
     });
 
     test("tag set resolves registered members, skips missing", () => {
@@ -111,12 +128,18 @@ describe("component definitions", () => {
                 super("test:widget");
             }
         }
-        const holder = defineComp("test:widget", {
+        const scope = new RegistryRegistry("test");
+        const game = {
+            components: scope.createBuiltin<CompDef>("component", {
+                synced: true,
+            }),
+        };
+        const holder = defineComp(game, "test:widget", {
             require: [],
             create: () => new Widget(),
         });
         expect(holder.get().create()).toBeInstanceOf(Widget);
-        expect(componentRegistry.get("test:widget")).toBe(holder.get());
-        componentRegistry.remove("test:widget");
+        expect(game.components.get("test:widget")).toBe(holder.get());
+        expect(game.components.key).toBe("test:component" as never);
     });
 });

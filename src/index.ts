@@ -1,4 +1,5 @@
 import { COLOR_BLUE, EventDispatcher } from "@r47onfire/game-math";
+import type { CompDef } from "./ecs/components/Comp";
 import { GameObjRaw } from "./ecs/entity/GameObj";
 import { GameObjEvents } from "./ecs/entity/GameObjEvents";
 import { GameObj } from "./ecs/entity/GameObjType";
@@ -18,6 +19,8 @@ import {
     TimeControllerEvents,
     TimeControllerOptions,
 } from "./loop/TimeController";
+import { Registry } from "./registry";
+import { RegistryRegistry } from "./registry/RegistryRegistry";
 import { Mesh } from "./rendering/Mesh";
 import {
     Renderer,
@@ -34,7 +37,14 @@ export interface NovaOptions<
     extends
         RendererOptions,
         InputManagerOptions<TButton, TStick, TPointer>,
-        TimeControllerOptions {}
+        TimeControllerOptions {
+    /**
+     * Namespace for this game's built-in registries (the registry of registries
+     * is `${gameId}:root`, the component registry is `${gameId}:component`,
+     * ...). Defaults to "nova".
+     */
+    gameId?: string;
+}
 
 export interface GlobalEvents<
     TButton extends InputID,
@@ -68,6 +78,11 @@ export default class Nova<
     TPointer extends InputID = InputID,
 > extends EventDispatcher<GlobalEvents<TButton, TStick, TPointer>> {
     readonly gfx: Renderer;
+    readonly gameId: string;
+    /** All registries belonging to this game instance. No global state. */
+    readonly rr: RegistryRegistry;
+    /** Component definitions, keyed `${gameId}:component`. */
+    readonly components: Registry<CompDef>;
     #timeController: TimeController;
     input: InputManager<TButton, TStick, TPointer>;
     [TRANSFORM_VERSION_MANAGER_SYMBOL] = new GameObjVersionManager();
@@ -75,6 +90,13 @@ export default class Nova<
     root: GameObj<any>;
     constructor(options: NovaOptions<TButton, TStick, TPointer>) {
         super();
+        this.rr = new RegistryRegistry(
+            (this.gameId = options.gameId ?? "nova"),
+        );
+        this.components = this.rr.createBuiltin<CompDef>(
+            "component",
+            { synced: true },
+        );
         this.input = new InputManager(
             this,
             options,
@@ -87,13 +109,13 @@ export default class Nova<
         );
     }
     quit() {
-        this.#timeController.destroy();
+        this.#timeController.stop();
         this.root.destroy();
-        this.input.destroy();
+        this.input.stop();
         this.gfx.destroy();
     }
     fatalError(err: any): never {
-        this.#timeController.shouldStop = true;
+        this.#timeController.stop();
         this.gfx.backgroundColor = COLOR_BLUE;
         // TODO: draw bluescreen
         const error = err instanceof Error ? err : new Error(String(err));

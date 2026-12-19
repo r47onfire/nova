@@ -1,5 +1,5 @@
 import { EventDispatcher } from "@r47onfire/game-math";
-import { gensymId, validateId, type Id } from "./Id";
+import { ORPHAN_NAMESPACE, validateId, type Id } from "./Id";
 
 /**
  * One registered thing. Holders and game objects reference the Entry object
@@ -96,6 +96,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
     readonly synced: boolean;
     readonly #defaultId: Id | undefined;
     #entries = new Map<Id, Entry<T>>();
+    #gensymCounter = 0;
     #waitingHolders = new Map<Id, Set<Holder<T>>>();
 
     constructor(key: Id, options: RegistryOptions = {}) {
@@ -220,7 +221,10 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
      */
     ensureId(entry: Entry<T>): Id {
         if (entry.id !== null) return entry.id;
-        const id = gensymId();
+        let id: Id;
+        do {
+            id = `${ORPHAN_NAMESPACE}:${this.#gensymCounter++}` as Id;
+        } while (this.#entries.has(id));
         entry.id = id;
         entry.lastId = id;
         this.#entries.set(id, entry);
