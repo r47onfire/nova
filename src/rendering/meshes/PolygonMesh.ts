@@ -11,8 +11,7 @@ export class PolygonMesh<F extends StringMatrix> extends ShapeMesh<F, Polygon> {
         const pts = this.shape.pts;
         for (let i = 0; i < pts.length; i++)
             this.pv(pts[i]!.x, pts[i]!.y, this.color);
-        const indices = triangulate(pts);
-        for (let i = 0; i < indices.length; i++) this.indices.push(indices[i]!);
+        triangulate(pts, this.indices);
     }
 
     protected override o(): Vec2[] {
