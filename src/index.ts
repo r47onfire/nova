@@ -1,4 +1,4 @@
-import { COLOR_BLUE, EventDispatcher } from "@r47onfire/game-math";
+import { Color, COLOR_BLUE, EventDispatcher, Vec2 } from "@r47onfire/game-math";
 import type { _hascomponents, CompCtor } from "./ecs/components/Comp";
 import { GameObjRaw } from "./ecs/entity/GameObj";
 import { GameObjEvents } from "./ecs/entity/GameObjEvents";
@@ -21,12 +21,12 @@ import {
 } from "./loop/TimeController";
 import { Holder, Registry } from "./registry";
 import { RegistryRegistry } from "./registry/RegistryRegistry";
-import { Mesh } from "./rendering/Mesh";
 import {
     Renderer,
     RendererEvents,
     RendererOptions,
 } from "./rendering/Renderer";
+import { Font, Sprite } from "./rendering/Sprite";
 export * from "@r47onfire/game-math";
 
 export interface NovaOptions<
@@ -157,30 +157,17 @@ export default class Nova<
                 )
                     list[i]!.value.beforeDraw(r);
                 // TODO: transform root, draw root
-                r.drawMesh(
-                    new Mesh(
-                        r.defaultVertexFormat,
-                        [
-                            { x: 100, y: 100, r: 255, g: 0, b: 0 }, // topleft
-                            { x: 200, y: 100, r: 0, g: 255, b: 0 }, // topright
-                            { x: 200, y: 200, r: 0, g: 0, b: 255 }, // bottomright
-                            { x: 100, y: 200 }, // bottomleft
-                        ],
-                        [0, 1, 3, 1, 2, 3],
-                    ),
-                );
-                r.drawMesh(
-                    new Mesh(
-                        r.defaultVertexFormat,
-                        [
-                            { x: 300, y: 100, r: 255, g: 0, b: 0 }, // topleft
-                            { x: 500, y: 100, r: 0, g: 255, b: 0 }, // topright
-                            { x: 500, y: 200, r: 0, g: 0, b: 255 }, // bottomright
-                            { x: 300, y: 300 }, // bottomleft
-                        ],
-                        [0, 1, 3, 1, 2, 3],
-                    ),
-                );
+                r.drawRect({
+                    pos: new Vec2(100, 100),
+                    width: 100,
+                    height: 100,
+                    color: new Color(255, 0, 0),
+                });
+                r.drawCircle({
+                    pos: new Vec2(350, 150),
+                    radius: 50,
+                    color: new Color(0, 255, 0),
+                });
                 for (
                     let i = 0, list = this.systems.getList();
                     i < list.length;

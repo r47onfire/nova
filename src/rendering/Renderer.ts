@@ -1,32 +1,42 @@
 import {
+    clamp,
     Color,
     COLOR_BLACK,
     M23_IDENTITY,
     M4_IDENTITY,
     Mat23,
     Mat23_copyFrom,
+    Mat23_rotateSelf,
+    Mat23_scaleSelfV,
     Mat23_transformPointV_m,
+    Mat23_translateSelfV,
     Mat4,
     Quad,
+    Quad_UNIT,
     Vec2,
     Vec2_set,
 } from "@r47onfire/game-math";
 import { from, last } from "lib0/array";
 import { isNumber } from "lib0/function";
-import { min } from "lib0/math";
+import { abs, ceil, max, min } from "lib0/math";
+import Nova from "..";
+import { Registry } from "../registry";
 import { deepEqual, SCRATCH_POINT } from "../utils";
 import { FrameBuffer } from "./FrameBuffer";
-import { Mesh } from "./Mesh";
+import { DefaultVertex, Mesh } from "./Mesh";
+import { PolygonMesh } from "./meshes";
+import { RenderModifiers } from "./RenderModifiers";
 import {
     BlendMode,
     createShaderFromDefaultTemplate,
     Shader,
+    UniformEntry,
     UniformType,
 } from "./Shader";
+import { Font, Sprite, spriteHeight, SpriteID, spriteWidth } from "./Sprite";
 import { Stencil } from "./stencil";
 import { TexFilter, Texture, TexWrapMode } from "./Texture";
 import { VertexParameter } from "./vertex";
-import Nova from "..";
 
 export interface RendererEvents {
     resize: void;
@@ -76,7 +86,9 @@ export enum StackKind {
     SHADER_PROGRAM,
 }
 
-const SCREEN_TEX = Symbol("screen texture") as any as string;
+export const enum InternalTexture {
+    SCREEN,
+}
 
 type StackElementType<T extends StackKind> = {
     [StackKind.TEXTURE_2D]: WebGLTexture;
@@ -86,6 +98,96 @@ type StackElementType<T extends StackKind> = {
     [StackKind.VIEWPORT]: { x: number; y: number; w: number; h: number };
     [StackKind.SHADER_PROGRAM]: WebGLProgram;
 }[T];
+
+/** Options common to the drawXXX methods on {@link Renderer}. */
+export interface DrawOpt extends RenderModifiers {
+    /** Position the shape is drawn at. Default is the origin. */
+    pos?: Vec2;
+    /** Scale factor, uniform or per-axis. */
+    scale?: number | Vec2;
+    /** Rotation in degrees, around `pos`. */
+    angle?: number;
+    /**
+     * Which point of the shape `pos` refers to within the bounding box, -1..1
+     * per axis (-1,-1 is topleft, 0,0 is center). Default depends on the shape:
+     * topleft for rect/sprite, center for circle/ellipse.
+     */
+    anchor?: Vec2;
+}
+
+export interface OutlineOpt {
+    width: number;
+    color?: Color;
+}
+
+export interface DrawRectOpt extends DrawOpt {
+    width: number;
+    height: number;
+    /** Default true; false draws only the outline. */
+    fill?: boolean;
+    outline?: OutlineOpt;
+}
+
+export interface DrawCircleOpt extends DrawOpt {
+    radius: number;
+    fill?: boolean;
+    outline?: OutlineOpt;
+    /** Perimeter segments. Default scales with the radius. */
+    segments?: number;
+}
+
+export interface DrawEllipseOpt extends DrawOpt {
+    radiusX: number;
+    radiusY: number;
+    fill?: boolean;
+    outline?: OutlineOpt;
+    segments?: number;
+}
+
+export interface DrawTriangleOpt extends DrawOpt {
+    p1: Vec2;
+    p2: Vec2;
+    p3: Vec2;
+    fill?: boolean;
+    outline?: OutlineOpt;
+}
+
+export interface DrawPolygonOpt extends DrawOpt {
+    pts: Vec2[];
+    fill?: boolean;
+    outline?: OutlineOpt;
+}
+
+export interface DrawLineOpt extends DrawOpt {
+    p1: Vec2;
+    p2: Vec2;
+    width?: number;
+}
+
+export interface DrawLinesOpt extends DrawOpt {
+    pts: Vec2[];
+    width?: number;
+    /** Connect the last point back to the first. */
+    closed?: boolean;
+}
+
+export interface DrawSpriteOpt extends DrawOpt {
+    sprite: SpriteID;
+    /** Drawn size in pixels; default is the sprite's own size. */
+    width?: number;
+    height?: number;
+    flipX?: boolean;
+    flipY?: boolean;
+}
+
+export interface DrawUVQuadOpt extends DrawOpt {
+    width: number;
+    height: number;
+    /** Sprite whose texture is sampled. */
+    sprite: SpriteID;
+    /** Sub-rectangle of the sprite to sample, in 0..1 sprite space. */
+    quad: Quad;
+}
 
 /** Encompasses all of the gfx stuff as well as render batching */
 export class Renderer {
@@ -100,7 +202,7 @@ export class Renderer {
     #defaultShader: Shader<(typeof this)["defaultVertexFormat"]>;
     #camMatrix: Mat4 = M4_IDENTITY;
     #namedShaders = new Map<string, Shader<any>>();
-    #namedTextures = new Map<string, [tex: Texture, q: Quad]>();
+    #internalTextures: Partial<Record<InternalTexture, Sprite>> = {};
     #frameBuffer!: FrameBuffer;
     #width = -1;
     #height = -1;
@@ -110,11 +212,19 @@ export class Renderer {
     #resizeObserver: ResizeObserver;
     backgroundColor: Color;
     #game: Nova;
+    /**
+     * Packed sprites, keyed `${gameId}:sprite`. The texture packer registers
+     * entries here; glyphs of a font are sprites keyed `<font id>/<unicode
+     * codepoint>`.
+     */
+    readonly sprites: Registry<Sprite>;
+    /** Fonts, keyed `${gameId}:font`. */
+    readonly fonts: Registry<Font>;
     readonly defaultVertexFormat = [
         new VertexParameter("a_pos", ["x", "y", "z"], 0, (data) => {
             Vec2_set(SCRATCH_POINT, data[0], data[1]);
             Mat23_transformPointV_m(
-                this.transform,
+                this.#transform,
                 SCRATCH_POINT,
                 SCRATCH_POINT,
             );
@@ -152,6 +262,10 @@ export class Renderer {
     ] as const;
     constructor(game: Nova<any, any, any>, options: RendererOptions) {
         this.#game = game;
+        this.sprites = game.rr.createBuiltin<Sprite>("sprite", {
+            synced: true,
+        });
+        this.fonts = game.rr.createBuiltin<Font>("font", { synced: true });
         this.#pixelDensity = options.pixelDensity ?? min(devicePixelRatio, 2);
         this.#scale = options.scale ?? 1;
         this.defTexFilter = options.texFilter ?? TexFilter.NEAREST;
@@ -255,7 +369,10 @@ export class Renderer {
             TexFilter.NEAREST,
             TexWrapMode.CLAMP,
         );
-        this.#namedTextures.set(SCREEN_TEX, [fbTex, new Quad(0, 0, 1, 1)]);
+        this.#internalTextures[InternalTexture.SCREEN] = {
+            tex: fbTex,
+            quad: new Quad(0, 0, 1, 1),
+        };
         this.#frameBuffer = new FrameBuffer(this, fbTex);
         this.#width = canvas.offsetWidth / scale;
         this.#height = canvas.offsetHeight / scale;
@@ -301,6 +418,7 @@ export class Renderer {
         this.#drawCalls = 0;
         // Clear active transform
         this.#transformStackIndex = 0;
+        // Use setter so it copies into a mutable matrix
         this.transform = M23_IDENTITY;
         if (this.#didResize) {
             this.#didResize = false;
@@ -328,7 +446,7 @@ export class Renderer {
                 ],
                 [0, 1, 3, 1, 2, 3],
                 {
-                    tex: SCREEN_TEX,
+                    tex: InternalTexture.SCREEN,
                     // TODO: put postEffect shader in here
                     fixed: true,
                 },
@@ -344,44 +462,64 @@ export class Renderer {
             this.#endFrame();
         }
     }
-    #sameGPUTexture(a: string | undefined, b: string | undefined) {
-        const ta = this.#namedTextures.get(a!);
-        const tb = this.#namedTextures.get(b!);
-        if (!ta || !tb) return ta === tb;
-        return ta[0] === tb[0];
-    }
-    #sameMeshFormat(a: Mesh<any>, b: Mesh<any>) {
-        const am = a.mod,
-            bm = b.mod;
+    /** Resolve a texture name: internal textures first, then sprites. */
+    #spriteFor(tex: string | InternalTexture | undefined): Sprite | undefined {
+        if (tex === undefined) return undefined;
         return (
-            (am === bm ||
-                (am.fixed === bm.fixed &&
-                    am.shader === bm.shader &&
-                    am.blend === bm.blend &&
-                    this.#sameGPUTexture(am.tex, bm.tex) &&
-                    deepEqual(am.uniforms, bm.uniforms))) &&
-            deepEqual(a.format, b.format)
+            this.#internalTextures[tex as InternalTexture] ??
+            this.sprites.get(tex as SpriteID)
         );
     }
-    #currentMeshForFormat: Mesh<any> | null = null;
+    #sameGPUTexture(
+        a: string | InternalTexture | undefined,
+        b: string | InternalTexture | undefined,
+    ) {
+        const ta = this.#spriteFor(a);
+        const tb = this.#spriteFor(b);
+        if (!ta || !tb) return ta === tb;
+        return ta.tex === tb.tex;
+    }
+    #sameMeshFormat(mesh: Mesh<any>) {
+        const am = mesh.mod,
+            bm = this.#queuedMod;
+        return (
+            am.fixed === bm.fixed &&
+            am.shader === bm.shader &&
+            am.blend === bm.blend &&
+            this.#sameGPUTexture(am.tex, bm.tex) &&
+            deepEqual(am.uniforms, bm.uniforms) &&
+            deepEqual(mesh.format, this.#queuedFormat)
+        );
+    }
+    // Snapshot of the queued batch's format/mod. A snapshot, not the mesh
+    // itself: scratch meshes are reused with mutated mods between draws.
+    #queuedFormat: Mesh<any>["format"] | null = null;
+    #queuedMod: RenderModifiers = {};
+    #dataScratch: number[] = [];
     #vertexDataQueue: number[] = [];
     #indexQueue: number[] = [];
     #chunkLengthsQueue: [vertices: number, indices: number][] = [];
+    #chunkPool: [vertices: number, indices: number][] = [];
     drawMesh(mesh: Mesh<any>) {
+        mesh.update();
         const { vertices, indices, format, mod } = mesh;
         if (!(vertices.length && indices.length)) return;
         // If it's the same everything, just append to the current queue
         // Otherwise, flush and start a new one
-        if (
-            this.#currentMeshForFormat &&
-            !this.#sameMeshFormat(mesh, this.#currentMeshForFormat)
-        )
-            this.#flush();
-        this.#currentMeshForFormat = mesh;
-        const texQuad =
-            this.#namedTextures.get(mod.tex!)?.[1] ?? new Quad(0, 0, 1, 1);
+        if (this.#queuedFormat && !this.#sameMeshFormat(mesh)) this.#flush();
+        this.#queuedFormat = format;
+        const queuedMod = this.#queuedMod;
+        queuedMod.tex = mod.tex;
+        queuedMod.color = mod.color;
+        queuedMod.opacity = mod.opacity;
+        queuedMod.shader = mod.shader;
+        queuedMod.uniforms = mod.uniforms;
+        queuedMod.blend = mod.blend;
+        queuedMod.fixed = mod.fixed;
+        const texQuad = this.#spriteFor(mod.tex)?.quad ?? Quad_UNIT;
         const startVLength = this.#vertexDataQueue.length;
-        const data: number[] = [];
+        const data = this.#dataScratch;
+        data.length = 0;
         for (let v = 0; v < vertices.length; v++) {
             const vertex = vertices[v]!;
             for (let p = 0; p < format.length; p++) {
@@ -399,14 +537,20 @@ export class Renderer {
                 data.length = 0;
             }
         }
-        this.#indexQueue.push(...indices);
-        this.#chunkLengthsQueue.push([
-            this.#vertexDataQueue.length - startVLength,
-            indices.length,
-        ]);
+        for (let i = 0; i < indices.length; i++)
+            this.#indexQueue.push(indices[i]!);
+        const chunkIndex = this.#chunkLengthsQueue.length;
+        const chunk = (this.#chunkPool[chunkIndex] ??= [0, 0]);
+        chunk[0] = this.#vertexDataQueue.length - startVLength;
+        chunk[1] = indices.length;
+        this.#chunkLengthsQueue.push(chunk);
     }
+    #verticesChunk: number[] = [];
+    #indicesChunk: number[] = [];
+    #screensize = new Vec2();
+    #flushUniforms: Record<string, UniformEntry> = {};
     #flush() {
-        if (!this.#currentMeshForFormat) return;
+        if (!this.#queuedFormat) return;
         if (!this.#indexQueue.length || !this.#vertexDataQueue.length) return;
         const gl = this.gl;
         const {
@@ -415,10 +559,8 @@ export class Renderer {
             TRIANGLES,
             UNSIGNED_SHORT,
         } = gl;
-        const {
-            format,
-            mod: { shader, tex, fixed, uniforms, blend },
-        } = this.#currentMeshForFormat;
+        const format = this.#queuedFormat;
+        const { shader, tex, fixed, uniforms, blend } = this.#queuedMod;
         const theShader =
             this.#namedShaders.get(shader!) ?? this.#defaultShader;
         if (!deepEqual(format, theShader.vFmt)) {
@@ -426,24 +568,29 @@ export class Renderer {
                 "Mesh vertex format and shader vertex format are different",
             );
         }
-        const theTexture = this.#namedTextures.get(tex!)?.[0];
+        const theTexture = this.#spriteFor(tex)?.tex;
         theShader.bind();
         if (uniforms) theShader.send(uniforms);
-        theShader.send({
-            screensize: [UniformType.VEC2, new Vec2(this.#width, this.#height)],
-            camera: [UniformType.MAT4, fixed ? M4_IDENTITY : this.#camMatrix],
-            transform: [UniformType.MAT4, M4_IDENTITY],
-            view: [UniformType.MAT4, M4_IDENTITY],
-            u_tex: [UniformType.INT, 0],
-        });
+        Vec2_set(this.#screensize, this.#width, this.#height);
+        const flushUniforms = this.#flushUniforms;
+        flushUniforms.screensize = [UniformType.VEC2, this.#screensize];
+        flushUniforms.camera = [
+            UniformType.MAT4,
+            fixed ? M4_IDENTITY : this.#camMatrix,
+        ];
+        flushUniforms.transform = [UniformType.MAT4, M4_IDENTITY];
+        flushUniforms.view = [UniformType.MAT4, M4_IDENTITY];
+        flushUniforms.u_tex = [UniformType.INT, 0];
+        theShader.send(flushUniforms);
         theTexture?.bind();
         this.#setBlend(blend ?? BlendMode.NORMAL);
         const { maxVert: maxVertices, maxIndex: maxIndices } = theShader;
         const chunkLengths = this.#chunkLengthsQueue;
         const allVertices = this.#vertexDataQueue;
         const allIndices = this.#indexQueue;
-        const verticesChunk: number[] = [];
-        const indicesChunk: number[] = [];
+        const verticesChunk = this.#verticesChunk;
+        const indicesChunk = this.#indicesChunk;
+        verticesChunk.length = indicesChunk.length = 0;
         let lengthsIndex = 0,
             verticesIndex = 0,
             indicesIndex = 0;
@@ -481,7 +628,7 @@ export class Renderer {
         chunkLengths.length = allVertices.length = allIndices.length = 0;
         theTexture?.unbind();
         theShader.unbind();
-        this.#currentMeshForFormat = null;
+        this.#queuedFormat = null;
     }
     #setBlend(blend: BlendMode) {
         const gl = this.gl;
@@ -526,6 +673,348 @@ export class Renderer {
         )[blend];
         gl.blendFuncSeparate(bf[0], bf[1], bf[2], bf[3]);
     }
+    // Scratch meshes for the drawXXX methods, reused every call so drawing
+    // a primitive allocates nothing (the options object aside).
+    #scratchMesh = new Mesh<any>(this.defaultVertexFormat, [], []);
+    #scratchPolygon = new PolygonMesh<any>(this.defaultVertexFormat, []);
+    #scratchPts: Vec2[] = [];
+    #scratchVec = new Vec2();
+
+    /** Reset the scratch mesh and copy the draw options into its mod. */
+    #beginScratch(opt: DrawOpt): Mesh<any> {
+        const mesh = this.#scratchMesh;
+        mesh.vertices.length = 0;
+        mesh.indices.length = 0;
+        const mod = mesh.mod;
+        mod.tex = opt.tex;
+        mod.color = opt.color;
+        mod.opacity = opt.opacity;
+        mod.shader = opt.shader;
+        mod.uniforms = opt.uniforms;
+        mod.blend = opt.blend;
+        mod.fixed = opt.fixed;
+        return mesh;
+    }
+
+    /** Append a vertex to the scratch mesh, reusing vertex objects. */
+    #vertex(x: number, y: number, u?: number, v?: number): number {
+        const vertices = this.#scratchMesh.vertices as DefaultVertex[];
+        const i = vertices.length;
+        const vertex = (vertices[i] ??= {});
+        vertices.length = i + 1;
+        vertex.x = x;
+        vertex.y = y;
+        vertex.u = u;
+        vertex.v = v;
+        vertex.r = vertex.g = vertex.b = vertex.a = undefined;
+        return i;
+    }
+
+    /**
+     * Apply pos/angle/scale/anchor from the options. The shape's local bounds
+     * are (x0, y0) to (x0 + w, y0 + h); (defAx, defAy) is the anchor used when
+     * the options don't give one. Returns whether a transform was pushed (and
+     * so must be popped).
+     */
+    #pushOpt(
+        opt: DrawOpt,
+        x0: number,
+        y0: number,
+        w: number,
+        h: number,
+        defAx: number,
+        defAy: number,
+    ): boolean {
+        const { pos, angle, scale, anchor } = opt;
+        if (!pos && !angle && scale === undefined && !anchor) return false;
+        this.pushTransform();
+        const t = this.#transform;
+        if (pos) Mat23_translateSelfV(t, pos);
+        if (angle) Mat23_rotateSelf(t, angle);
+        if (scale !== undefined) {
+            if (typeof scale === "number")
+                Vec2_set(this.#scratchVec, scale, scale);
+            else Vec2_set(this.#scratchVec, scale.x, scale.y);
+            Mat23_scaleSelfV(t, this.#scratchVec);
+        }
+        const ax = anchor ? anchor.x : defAx;
+        const ay = anchor ? anchor.y : defAy;
+        Vec2_set(
+            this.#scratchVec,
+            -(x0 + ((ax + 1) / 2) * w),
+            -(y0 + ((ay + 1) / 2) * h),
+        );
+        Mat23_translateSelfV(t, this.#scratchVec);
+        return true;
+    }
+
+    /** Prefill scratchPts with `count` Vec2's. */
+    #pts(count: number): Vec2[] {
+        const pts = this.#scratchPts;
+        pts.length = count;
+        for (let i = 0; i < count; i++) pts[i] ??= new Vec2();
+        return pts;
+    }
+
+    drawRect(opt: DrawRectOpt) {
+        const { width: w, height: h } = opt;
+        const pushed = this.#pushOpt(opt, 0, 0, w, h, -1, -1);
+        if (opt.fill !== false) {
+            const mesh = this.#beginScratch(opt);
+            this.#vertex(0, 0);
+            this.#vertex(w, 0);
+            this.#vertex(w, h);
+            this.#vertex(0, h);
+            mesh.indices.push(0, 1, 3, 1, 2, 3);
+            this.drawMesh(mesh);
+        }
+        if (opt.outline || opt.fill === false) {
+            const pts = this.#pts(4);
+            Vec2_set(pts[0]!, 0, 0);
+            Vec2_set(pts[1]!, w, 0);
+            Vec2_set(pts[2]!, w, h);
+            Vec2_set(pts[3]!, 0, h);
+            this.#outline(opt, pts);
+        }
+        if (pushed) this.popTransform();
+    }
+
+    drawCircle(opt: DrawCircleOpt) {
+        this.#ellipse(opt, opt.radius, opt.radius);
+    }
+
+    drawEllipse(opt: DrawEllipseOpt) {
+        this.#ellipse(opt, opt.radiusX, opt.radiusY);
+    }
+
+    #ellipse(opt: DrawCircleOpt | DrawEllipseOpt, rx: number, ry: number) {
+        const segments = opt.segments ?? clamp(ceil(max(rx, ry)), 12, 64);
+        const pushed = this.#pushOpt(opt, -rx, -ry, rx * 2, ry * 2, 0, 0);
+        if (opt.fill !== false) {
+            const mesh = this.#beginScratch(opt);
+            const center = this.#vertex(0, 0);
+            for (let i = 0; i <= segments; i++) {
+                const a = (i / segments) * Math.PI * 2;
+                this.#vertex(Math.cos(a) * rx, Math.sin(a) * ry);
+                if (i > 0)
+                    mesh.indices.push(center, center + i, center + i + 1);
+            }
+            this.drawMesh(mesh);
+        }
+        if (opt.outline || opt.fill === false) {
+            const pts = this.#pts(segments);
+            for (let i = 0; i < segments; i++) {
+                const a = (i / segments) * Math.PI * 2;
+                Vec2_set(pts[i]!, Math.cos(a) * rx, Math.sin(a) * ry);
+            }
+            this.#outline(opt, pts);
+        }
+        if (pushed) this.popTransform();
+    }
+
+    drawTriangle(opt: DrawTriangleOpt) {
+        const { p1, p2, p3 } = opt;
+        const x0 = Math.min(p1.x, p2.x, p3.x),
+            y0 = Math.min(p1.y, p2.y, p3.y);
+        const pushed = this.#pushOpt(
+            opt,
+            x0,
+            y0,
+            Math.max(p1.x, p2.x, p3.x) - x0,
+            Math.max(p1.y, p2.y, p3.y) - y0,
+            -1,
+            -1,
+        );
+        if (opt.fill !== false) {
+            const mesh = this.#beginScratch(opt);
+            this.#vertex(p1.x, p1.y);
+            this.#vertex(p2.x, p2.y);
+            this.#vertex(p3.x, p3.y);
+            mesh.indices.push(0, 1, 2);
+            this.drawMesh(mesh);
+        }
+        if (opt.outline || opt.fill === false) {
+            const pts = this.#pts(3);
+            Vec2_set(pts[0]!, p1.x, p1.y);
+            Vec2_set(pts[1]!, p2.x, p2.y);
+            Vec2_set(pts[2]!, p3.x, p3.y);
+            this.#outline(opt, pts);
+        }
+        if (pushed) this.popTransform();
+    }
+
+    drawPolygon(opt: DrawPolygonOpt) {
+        const pts = opt.pts;
+        if (pts.length < 3) return;
+        let x0 = Infinity,
+            y0 = Infinity,
+            x1 = -Infinity,
+            y1 = -Infinity;
+        for (let i = 0; i < pts.length; i++) {
+            const p = pts[i]!;
+            if (p.x < x0) x0 = p.x;
+            if (p.y < y0) y0 = p.y;
+            if (p.x > x1) x1 = p.x;
+            if (p.y > y1) y1 = p.y;
+        }
+        const pushed = this.#pushOpt(opt, x0, y0, x1 - x0, y1 - y0, -1, -1);
+        if (opt.fill !== false) {
+            const mesh = this.#scratchPolygon;
+            mesh.points = pts;
+            const mod = mesh.mod;
+            mod.tex = opt.tex;
+            mod.color = opt.color;
+            mod.opacity = opt.opacity;
+            mod.shader = opt.shader;
+            mod.uniforms = opt.uniforms;
+            mod.blend = opt.blend;
+            mod.fixed = opt.fixed;
+            this.drawMesh(mesh);
+        }
+        if (opt.outline || opt.fill === false) this.#outline(opt, pts);
+        if (pushed) this.popTransform();
+    }
+
+    /** Draw a closed outline around pts, in the current transform. */
+    #outline(opt: DrawOpt & { outline?: OutlineOpt }, pts: Vec2[]) {
+        const outline = opt.outline;
+        this.#lines(
+            pts,
+            true,
+            outline?.width ?? 1,
+            outline?.color ?? opt.color,
+            opt,
+        );
+    }
+
+    drawLine(opt: DrawLineOpt) {
+        const pts = this.#pts(2);
+        Vec2_set(pts[0]!, opt.p1.x, opt.p1.y);
+        Vec2_set(pts[1]!, opt.p2.x, opt.p2.y);
+        const x0 = min(opt.p1.x, opt.p2.x),
+            y0 = min(opt.p1.y, opt.p2.y);
+        const pushed = this.#pushOpt(
+            opt,
+            x0,
+            y0,
+            abs(opt.p2.x - opt.p1.x),
+            abs(opt.p2.y - opt.p1.y),
+            -1,
+            -1,
+        );
+        this.#lines(pts, false, opt.width ?? 1, opt.color, opt);
+        if (pushed) this.popTransform();
+    }
+
+    drawLines(opt: DrawLinesOpt) {
+        const pts = opt.pts;
+        if (pts.length < 2) return;
+        let x0 = Infinity,
+            y0 = Infinity,
+            x1 = -Infinity,
+            y1 = -Infinity;
+        for (let i = 0; i < pts.length; i++) {
+            const p = pts[i]!;
+            if (p.x < x0) x0 = p.x;
+            if (p.y < y0) y0 = p.y;
+            if (p.x > x1) x1 = p.x;
+            if (p.y > y1) y1 = p.y;
+        }
+        const pushed = this.#pushOpt(opt, x0, y0, x1 - x0, y1 - y0, -1, -1);
+        this.#lines(pts, opt.closed ?? false, opt.width ?? 1, opt.color, opt);
+        if (pushed) this.popTransform();
+    }
+
+    /**
+     * A polyline as segment quads with disc joints, in the current transform
+     * (pos/angle/scale/anchor of `opt` are the caller's job, except through
+     * drawLines where pts are already in draw space).
+     */
+    #lines(
+        pts: Vec2[],
+        closed: boolean,
+        width: number,
+        color: Color | undefined,
+        opt: DrawOpt,
+    ) {
+        const mesh = this.#beginScratch(opt);
+        mesh.mod.color = color;
+        const half = width / 2;
+        const count = closed ? pts.length : pts.length - 1;
+        for (let i = 0; i < count; i++) {
+            const a = pts[i]!,
+                b = pts[(i + 1) % pts.length]!;
+            const dx = b.x - a.x,
+                dy = b.y - a.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = (-dy / len) * half,
+                ny = (dx / len) * half;
+            const base = mesh.vertices.length;
+            this.#vertex(a.x + nx, a.y + ny);
+            this.#vertex(b.x + nx, b.y + ny);
+            this.#vertex(b.x - nx, b.y - ny);
+            this.#vertex(a.x - nx, a.y - ny);
+            mesh.indices.push(
+                base,
+                base + 1,
+                base + 3,
+                base + 1,
+                base + 2,
+                base + 3,
+            );
+            // Disc joint at b (except past the end of an open line).
+            if (closed || i < count - 1) {
+                const center = this.#vertex(b.x, b.y);
+                const segments = 8;
+                for (let j = 0; j <= segments; j++) {
+                    const angle = (j / segments) * Math.PI * 2;
+                    this.#vertex(
+                        b.x + Math.cos(angle) * half,
+                        b.y + Math.sin(angle) * half,
+                    );
+                    if (j > 0)
+                        mesh.indices.push(center, center + j, center + j + 1);
+                }
+            }
+        }
+        this.drawMesh(mesh);
+    }
+
+    drawSprite(opt: DrawSpriteOpt) {
+        const sprite = this.sprites.get(opt.sprite);
+        if (!sprite) return;
+        const w = opt.width ?? spriteWidth(sprite);
+        const h = opt.height ?? spriteHeight(sprite);
+        const pushed = this.#pushOpt(opt, 0, 0, w, h, -1, -1);
+        const mesh = this.#beginScratch(opt);
+        mesh.mod.tex = opt.sprite;
+        const u0 = opt.flipX ? 1 : 0,
+            u1 = opt.flipX ? 0 : 1,
+            v0 = opt.flipY ? 1 : 0,
+            v1 = opt.flipY ? 0 : 1;
+        this.#vertex(0, 0, u0, v0);
+        this.#vertex(w, 0, u1, v0);
+        this.#vertex(w, h, u1, v1);
+        this.#vertex(0, h, u0, v1);
+        mesh.indices.push(0, 1, 3, 1, 2, 3);
+        this.drawMesh(mesh);
+        if (pushed) this.popTransform();
+    }
+
+    drawUVQuad(opt: DrawUVQuadOpt) {
+        const { width: w, height: h, quad } = opt;
+        const pushed = this.#pushOpt(opt, 0, 0, w, h, -1, -1);
+        const mesh = this.#beginScratch(opt);
+        mesh.mod.tex = opt.sprite;
+        this.#vertex(0, 0, quad.x, quad.y);
+        this.#vertex(w, 0, quad.x + quad.w, quad.y);
+        this.#vertex(w, h, quad.x + quad.w, quad.y + quad.h);
+        this.#vertex(0, h, quad.x, quad.y + quad.h);
+        mesh.indices.push(0, 1, 3, 1, 2, 3);
+        this.drawMesh(mesh);
+        if (pushed) this.popTransform();
+    }
+
     destroy() {
         this.#cleanups.forEach((cleanup) => cleanup());
         this.gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -542,10 +1031,10 @@ export class Renderer {
     #textureNumberCounter = 1;
     /** @private */
     textureNumber(texName: string): [number, Vec2 | null, Vec2 | null] {
-        const texInfo = this.#namedTextures.get(texName);
+        const texInfo = this.#spriteFor(texName);
         if (!texInfo) return [-1, null, null];
-        const tex = texInfo[0],
-            quad = texInfo[1];
+        const tex = texInfo.tex,
+            quad = texInfo.quad;
         let n = this.#textureNumberMap.get(tex);
 
         if (n === undefined) {
@@ -554,14 +1043,16 @@ export class Renderer {
 
             // Check if this unit is actually available
             const gl = this.gl;
-            if (gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) < n) {
+            const { TEXTURE0, TEXTURE_2D, MAX_COMBINED_TEXTURE_IMAGE_UNITS } =
+                gl;
+            if (gl.getParameter(MAX_COMBINED_TEXTURE_IMAGE_UNITS) < n) {
                 throw new Error("too many textures as uniforms");
             }
 
             // Assign texture to unit
-            gl.activeTexture(gl.TEXTURE0 + n);
-            gl.bindTexture(gl.TEXTURE_2D, tex.glTex);
-            gl.activeTexture(gl.TEXTURE0);
+            gl.activeTexture(TEXTURE0 + n);
+            gl.bindTexture(TEXTURE_2D, tex.glTex);
+            gl.activeTexture(TEXTURE0);
 
             // Remember location
             this.#textureNumberMap.set(tex, n);
