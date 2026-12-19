@@ -7,6 +7,7 @@
       "dependencies": {
         "@r47onfire/backolon": "file:backolon",
         "@r47onfire/game-math": "github:r47onfire/game-math",
+        "@r47onfire/lyra": "file:backolon/lyra",
         "lib0": "^0.2.121",
       },
       "devDependencies": {
@@ -19,6 +20,7 @@
   },
   "trustedDependencies": [
     "@r47onfire/game-math",
+    "@r47onfire/lyra",
   ],
   "packages": {
     "@ast-grep/napi": ["@ast-grep/napi@0.45.3", "", { "optionalDependencies": { "@ast-grep/napi-darwin-arm64": "0.45.3", "@ast-grep/napi-darwin-x64": "0.45.3", "@ast-grep/napi-linux-arm64-gnu": "0.45.3", "@ast-grep/napi-linux-arm64-musl": "0.45.3", "@ast-grep/napi-linux-x64-gnu": "0.45.3", "@ast-grep/napi-linux-x64-musl": "0.45.3", "@ast-grep/napi-win32-arm64-msvc": "0.45.3", "@ast-grep/napi-win32-ia32-msvc": "0.45.3", "@ast-grep/napi-win32-x64-msvc": "0.45.3" } }, "sha512-bjJsUt0g3UCwbn9bjv7MnoR15rszSm79yPCXn4DWWK0NuYUUqBU/srtNMR4WnpfR7TnfBRdYFoqSNx0pGCNWJg=="],
@@ -95,11 +97,11 @@
 
     "@lumino/coreutils": ["@lumino/coreutils@2.2.3", "", { "dependencies": { "@lumino/algorithm": "^2.0.5" } }, "sha512-YxmayMeq8VJCPqo1okpsA3oOoz0eZeG5qedOLmopm+N/GwQT7S34QPPts49omVUwTJ0Xo8fGzOsxnS/LwnVl1Q=="],
 
-    "@r47onfire/backolon": ["@r47onfire/backolon@file:backolon", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math", "@r47onfire/nebula": "file:nebula", "lib0": "^0.2.121", "sloink": "github:dragoncoder047/sloink" }, "devDependencies": { "@gitlab-org/jsfuzz": "gitlab:gitlab-org/security-products/analyzers/fuzzers/jsfuzz", "@jupyterlab/nbformat": "^4.7.0", "@r47onfire/lyra": "github:r47onfire/lyra", "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.5.0", "@types/istanbul-lib-instrument": "^1.7.8", "@types/node": "^26.6.12", "@types/prismjs": "^1.26.6", "@webcoder49/code-input": "^2.10.1", "dompurify": "^3.5.1", "istanbul-lib-instrument": "^6.0.3", "linkedom": "^0.18.15", "marked": "^18.4.2", "marked-alert": "^2.1.2", "marked-footnote": "^1.4.0", "marked-gfm-heading-id": "^4.1.5", "marked-highlight": "^2.2.4", "nodemon": "^3.1.14", "prismjs": "^1.30.0", "typedoc": "^0.28.20", "vanilla": "github:dragoncoder047/vanilla" }, "peerDependencies": { "fflate": "^0.8.4" }, "hasInstallScript": true }],
+    "@r47onfire/backolon": ["@r47onfire/backolon@file:backolon", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math", "@r47onfire/lyra": "file:lyra", "@r47onfire/nebula": "file:nebula", "lib0": "^0.2.121", "sloink": "github:dragoncoder047/sloink" }, "devDependencies": { "@gitlab-org/jsfuzz": "gitlab:gitlab-org/security-products/analyzers/fuzzers/jsfuzz", "@jupyterlab/nbformat": "^4.7.0", "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.5.0", "@types/istanbul-lib-instrument": "^1.7.8", "@types/node": "^26.6.12", "@types/prismjs": "^1.26.6", "@webcoder49/code-input": "^2.10.1", "dompurify": "^3.5.1", "istanbul-lib-instrument": "^6.0.3", "linkedom": "^0.18.15", "marked": "^18.4.2", "marked-alert": "^2.1.2", "marked-footnote": "^1.4.0", "marked-gfm-heading-id": "^4.1.5", "marked-highlight": "^2.2.4", "nodemon": "^3.1.14", "prismjs": "^1.30.0", "typedoc": "^0.28.20", "vanilla": "github:dragoncoder047/vanilla" }, "peerDependencies": { "fflate": "^0.8.4" }, "hasInstallScript": true }],
 
     "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#b05500a", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-b05500a", "sha512-/3sSywjn9z70edxR7u3uBvo3+Gp/C7CDCCQ8n0HET3XG/4XUroiCKhHtdx00gYodYOtREGyvk0FsXukYxYtz+g=="],
 
-    "@r47onfire/lyra": ["@r47onfire/lyra@github:r47onfire/lyra#279e150", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math" }, "hasInstallScript": true }, "r47onfire-lyra-279e150", "sha512-nmP/x49qZMww2LKRLgHczn3dkcsbbwVhHKZJ+gtQ0t+kNMELFUWCRGP7PjKCU8UvwJmxfVAwq2mO1WtMOYyk5w=="],
+    "@r47onfire/lyra": ["@r47onfire/lyra@file:backolon/lyra", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math" }, "devDependencies": { "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.4.5", "typedoc": "^0.28.20" }, "hasInstallScript": true }],
 
     "@shikijs/engine-oniguruma": ["@shikijs/engine-oniguruma@3.23.0", "", { "dependencies": { "@shikijs/types": "3.23.0", "@shikijs/vscode-textmate": "^10.0.2" } }, "sha512-1nWINwKXxKKLqPibT5f4pAFLej9oZzQTsby8942OTlsJzOBZ0MWKiwzMsd+jhzu8YPCHAswGnnN1YtQfirL35g=="],
 
@@ -385,7 +387,13 @@
 
     "@gitlab-org/jsfuzz/istanbul-lib-instrument": ["istanbul-lib-instrument@3.3.0", "", { "dependencies": { "@babel/generator": "^7.4.0", "@babel/parser": "^7.4.3", "@babel/template": "^7.4.0", "@babel/traverse": "^7.4.3", "@babel/types": "^7.4.0", "istanbul-lib-coverage": "^2.0.5", "semver": "^6.0.0" } }, "sha512-5nnIN4vo5xQZHdXno/YDXJ0G+I3dAm4XgzfSVTPLQpj/zAV2dV6Juy0yaf10/zrJOJeHoN3fraFe+XRq2bFVZA=="],
 
+    "@r47onfire/backolon/@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#1f0f15b", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-1f0f15b", "sha512-o7vvxfP9LMhRETCY8wmLYxGLkRrOPQ8BYj70ZI/ou5cH0Aj3bbMqtGLRg10xcSvYkZ+um3cDGo2lPTrsyht3Vw=="],
+
+    "@r47onfire/backolon/@r47onfire/lyra": ["@r47onfire/lyra@file:backolon/lyra", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math" }, "devDependencies": { "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.4.5", "typedoc": "^0.28.20" }, "hasInstallScript": true }],
+
     "@r47onfire/backolon/@r47onfire/nebula": ["@r47onfire/nebula@file:backolon/nebula", {}],
+
+    "@r47onfire/lyra/@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#1f0f15b", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-1f0f15b", "sha512-o7vvxfP9LMhRETCY8wmLYxGLkRrOPQ8BYj70ZI/ou5cH0Aj3bbMqtGLRg10xcSvYkZ+um3cDGo2lPTrsyht3Vw=="],
 
     "dom-serializer/domelementtype": ["domelementtype@3.0.0", "", {}, "sha512-umCQid3jKbDmVjx8jGaW7uUykm4DEUeyV21hPxNMo2nV955DhUThwqyOIDtreepP31hl84X7G5U9ZfsWvIB3Pg=="],
 

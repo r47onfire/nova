@@ -1,3 +1,4 @@
+import { NovaError } from "../../errors";
 import type { Holder, Id, Registry } from "../../registry";
 import { Renderer } from "../../rendering/Renderer";
 import { GameObj } from "../entity/GameObjType";
@@ -42,7 +43,7 @@ export abstract class Comp {
         public require: CompID[] = [],
     ) {
         if (new.target === Comp) {
-            throw new Error("can't instantiate Comp directly");
+            throw new NovaError("nova.comp.abstract", []);
         }
     }
     // static fromState(data: JSONValue): Comp {

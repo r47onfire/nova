@@ -1,3 +1,4 @@
+import { NovaError } from "../errors";
 import { EventDispatcher } from "@r47onfire/game-math";
 import { ORPHAN_NAMESPACE, validateId, type Id } from "./Id";
 
@@ -57,10 +58,9 @@ export class Holder<T> {
 
     get(): T {
         if (this.#entry === null) {
-            throw new Error(
-                `holder for ${JSON.stringify(this.id)} is not bound: ` +
-                    `nothing has registered that id (yet)`,
-            );
+            throw new NovaError("nova.registry.unbound_holder", [
+                JSON.stringify(this.id),
+            ]);
         }
         return this.#entry.value;
     }
@@ -121,10 +121,10 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
     register(id: Id, value: T, options: RegisterOptions = {}): Holder<T> {
         validateId(id);
         if (this.#entries.has(id)) {
-            throw new Error(
-                `${JSON.stringify(id)} is already registered in ` +
-                    `${JSON.stringify(this.key)}; remove it before re-registering`,
-            );
+            throw new NovaError("nova.registry.duplicate", [
+                JSON.stringify(id),
+                JSON.stringify(this.key),
+            ]);
         }
         const entry = new Entry(id, value, options.pinned ?? false);
         this.#entries.set(id, entry);
@@ -149,10 +149,10 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         const entry = this.#entries.get(id);
         if (!entry) return false;
         if (entry.pinned) {
-            throw new Error(
-                `cannot remove pinned entry ${JSON.stringify(id)} from ` +
-                    `${JSON.stringify(this.key)}`,
-            );
+            throw new NovaError("nova.registry.pinned", [
+                JSON.stringify(id),
+                JSON.stringify(this.key),
+            ]);
         }
         this.#entries.delete(id);
         this.#entryList = this.#entryList.filter((e) => e !== entry);
@@ -181,10 +181,10 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
     getOrThrow(id: Id): T {
         const value = this.get(id);
         if (value === undefined) {
-            throw new Error(
-                `no entry ${JSON.stringify(id)} in registry ` +
-                    `${JSON.stringify(this.key)}`,
-            );
+            throw new NovaError("nova.registry.no_entry", [
+                JSON.stringify(id),
+                JSON.stringify(this.key),
+            ]);
         }
         return value;
     }

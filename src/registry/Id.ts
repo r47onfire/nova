@@ -1,3 +1,4 @@
+import { NovaError } from "../errors";
 import { type Registry } from "./Registry";
 /**
  * A namespaced registry id: `"namespace:path"`, where the namespace is normally
@@ -35,9 +36,7 @@ const ID_PATTERN = /^([a-z0-9_.-]+):([a-z0-9_./-]+)$/;
 export function parseId(id: string): [namespace: string, path: string] {
     const match = ID_PATTERN.exec(id);
     if (!match) {
-        throw new Error(
-            `invalid id ${JSON.stringify(id)}: expected "namespace:path"`,
-        );
+        throw new NovaError("nova.id.invalid", [JSON.stringify(id)]);
     }
     return [match[1]!, match[2]!];
 }
@@ -53,8 +52,6 @@ export function validateId(
 ): void {
     const { 0: namespace } = parseId(id);
     if (namespace === ORPHAN_NAMESPACE && !options.allowOrphan) {
-        throw new Error(
-            `id ${JSON.stringify(id)} is in the reserved "${ORPHAN_NAMESPACE}"`,
-        );
+        throw new NovaError("nova.id.reserved_namespace", [JSON.stringify(id)]);
     }
 }
