@@ -2,7 +2,11 @@ import { EventSubscriptionController } from "@r47onfire/game-math";
 import Nova from "../..";
 import { Renderer } from "../../rendering/Renderer";
 import { CompID } from "../components/Comp";
+import type { Id } from "../../registry/Id";
 import { GameObj } from "../entity/GameObjType";
+
+/** Id of a system in the game's system registry (`game.systems`). */
+export type SystemID = Id<"nova:system">;
 
 export abstract class System {
     abstract init(game: Nova): void;

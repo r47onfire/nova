@@ -1,5 +1,6 @@
+import { type Tuple } from "@r47onfire/backolon";
 import { Quad } from "@r47onfire/game-math";
-import { StringMatrix, Tuple } from "../utils/types";
+import { StringMatrix } from "../utils/types";
 import { RenderModifiers } from "./RenderModifiers";
 
 export type VertexTransform<F extends string[]> = (

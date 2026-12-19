@@ -7,7 +7,7 @@ import {
     GameObjVersionManager,
     TRANSFORM_VERSION_MANAGER_SYMBOL,
 } from "./ecs/entity/VersionManager";
-import { System } from "./ecs/systems/System";
+import { System, type SystemID } from "./ecs/systems/System";
 import {
     InputEvents,
     InputManager,
@@ -19,7 +19,7 @@ import {
     TimeControllerEvents,
     TimeControllerOptions,
 } from "./loop/TimeController";
-import { Registry } from "./registry";
+import { Holder, Registry } from "./registry";
 import { RegistryRegistry } from "./registry/RegistryRegistry";
 import { Mesh } from "./rendering/Mesh";
 import {
@@ -86,10 +86,15 @@ export default class Nova<
     readonly rr: RegistryRegistry;
     /** Component constructors, keyed `${gameId}:component`. */
     readonly components: Registry<CompCtor>;
+    /**
+     * Live systems, keyed `${gameId}:system`, in registration order (which is
+     * also the order their hooks run). Registering inits the system, removing
+     * destroys it, so a mod can insert or yank a system at runtime.
+     */
+    readonly systems: Registry<System>;
     #timeController: TimeController;
     input: InputManager<TButton, TStick, TPointer>;
     [TRANSFORM_VERSION_MANAGER_SYMBOL] = new GameObjVersionManager();
-    #systems: [name: string, sys: System][] = [];
     root: GameObj<any>;
     constructor(options: NovaOptions<TButton, TStick, TPointer>) {
         super();
@@ -99,6 +104,11 @@ export default class Nova<
         this.components = this.rr.createBuiltin<CompCtor>("component", {
             synced: true,
         });
+        this.systems = this.rr.createBuiltin<System>("system", {
+            synced: true,
+        });
+        this.systems.on("register", (e) => e.value.init(this as any));
+        this.systems.on("remove", (e) => e.value.destroy());
         this.input = new InputManager(
             this,
             options,
@@ -113,6 +123,7 @@ export default class Nova<
     quit() {
         this.#timeController.stop();
         this.root.destroy();
+        for (const id of [...this.systems.keys()]) this.systems.remove(id);
         this.input.stop();
         this.gfx.destroy();
     }
@@ -130,14 +141,16 @@ export default class Nova<
             this.input.update(dt, r.width, r.height);
             // Update root object
             this.emit("beforeupdate", dt);
-            this.#systems.forEach((pair) => pair[1].beforeUpdate(dt));
+            for (const sys of this.systems.entries())
+                sys.value.beforeUpdate(dt);
             this.root.update(dt);
-            this.#systems.forEach((pair) => pair[1].afterUpdate(dt));
+            for (const sys of this.systems.entries()) sys.value.afterUpdate(dt);
             this.emit("afterupdate", dt);
             // Draw
             r.doFrame(() => {
                 this.emit("beforedraw", r);
-                this.#systems.forEach((pair) => pair[1].beforeDraw(r));
+                for (const sys of this.systems.entries())
+                    sys.value.beforeDraw(r);
                 // TODO: transform root, draw root
                 r.drawMesh(
                     new Mesh(
@@ -163,7 +176,8 @@ export default class Nova<
                         [0, 1, 3, 1, 2, 3],
                     ),
                 );
-                this.#systems.forEach((pair) => pair[1].afterDraw(r));
+                for (const sys of this.systems.entries())
+                    sys.value.afterDraw(r);
                 this.emit("afterdraw", r);
             });
         } catch (e) {
@@ -173,21 +187,23 @@ export default class Nova<
     #fixedTick(dt: number) {
         try {
             this.emit("beforefixedtick", dt);
-            this.#systems.forEach((pair) => pair[1].beforeFixedTick(dt));
+            for (const sys of this.systems.entries())
+                sys.value.beforeFixedTick(dt);
             this.root.fixedTick(dt);
-            this.#systems.forEach((pair) => pair[1].afterFixedTick(dt));
+            for (const sys of this.systems.entries())
+                sys.value.afterFixedTick(dt);
             this.emit("afterfixedtick", dt);
         } catch (e) {
             this.fatalError(e);
         }
     }
-    system(name: string, implementation: System) {
-        const index = this.#systems.findIndex((i) => i[0] === name);
-        if (index < 0) this.#systems.push([name, implementation]);
-        else {
-            this.#systems[index]![1].destroy();
-            this.#systems[index]![1] = implementation;
-        }
-        implementation.init(this as any);
+    /**
+     * Register a system under an id, replacing (and destroying) any system
+     * already registered under that id. A replacement runs last in hook order,
+     * where the new registration lands.
+     */
+    system(id: SystemID, implementation: System): Holder<System> {
+        this.systems.remove(id);
+        return this.systems.register(id, implementation);
     }
 }

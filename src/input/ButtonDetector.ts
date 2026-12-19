@@ -60,7 +60,10 @@ export class ButtonDetector<TButton extends InputID> {
         const pressedButtons: TButton[] = [];
         if (commit) {
             const { 0: toCheck, 1: buttonsMap } = commit;
-            options: for (const { 0: button, 1: mods } of buttonsMap.entries()) {
+            options: for (const {
+                0: button,
+                1: mods,
+            } of buttonsMap.entries()) {
                 for (const mod of toCheck.values()) {
                     if (this.#mods.get(mod) !== mods.includes(mod)) {
                         continue options;

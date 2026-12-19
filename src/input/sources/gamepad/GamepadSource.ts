@@ -10,7 +10,6 @@ import { EventList, HTMLEventInputSource } from "../HTMLEventInputSource";
 import { InputEventEntry, InputType } from "../InputSource";
 import { WrappedGamepad } from "./WrappedGamepad";
 
-
 export interface GamepadOptions {
     gamepadDeadzone?: number;
     gamepadMappings?: GamepadMapping[];
