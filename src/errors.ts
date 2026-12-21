@@ -20,6 +20,7 @@ declare module "@r47onfire/backolon" {
         "nova.id.invalid": [id: string];
         "nova.id.reserved_namespace": [id: string, namespace: string];
         "nova.comp.abstract": [];
+        "nova.api.no_input": [];
     }
 }
 
@@ -42,6 +43,9 @@ export const novaEnglish: NestedCatalog<
         },
         comp: {
             abstract: "can't instantiate Comp directly",
+        },
+        api: {
+            no_input: "Backolon under Nova cannot read input",
         },
     },
 };

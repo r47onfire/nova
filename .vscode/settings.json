@@ -3,6 +3,7 @@
         "bbox",
         "glsl",
         "highp",
+        "issubclass",
         "kaplay",
         "kaplayjs",
         "lerp",

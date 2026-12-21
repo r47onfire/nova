@@ -27,6 +27,8 @@ import {
     RendererOptions,
 } from "./rendering/Renderer";
 import { Font, Sprite } from "./rendering/Sprite";
+import { App, AppConstructor } from "./app/App";
+export * from "./app";
 export * from "@r47onfire/game-math";
 
 export interface NovaOptions<
@@ -96,6 +98,12 @@ export default class Nova<
     input: InputManager<TButton, TStick, TPointer>;
     [TRANSFORM_VERSION_MANAGER_SYMBOL] = new GameObjVersionManager();
     root: GameObj<any>;
+    /**
+     * Currently running app, if any. Apps unload on close; only their
+     * constructors stack, for closeAndGoBack().
+     */
+    currentApp: App | undefined;
+    #appConstructors: AppConstructor[] = [];
     constructor(options: NovaOptions<TButton, TStick, TPointer>) {
         super();
         this.rr = new RegistryRegistry(
@@ -120,7 +128,22 @@ export default class Nova<
             (dt) => this.#frameMain(dt),
         );
     }
+    /** Launch an app, closing (unloading) the current one first. */
+    launchApp(ctor: AppConstructor): App {
+        this.currentApp?.close();
+        this.#appConstructors.push(ctor);
+        return (this.currentApp = new ctor(this as any));
+    }
+    /** Close the current app and re-instantiate the previous one. */
+    closeAndGoBack(): App | undefined {
+        this.currentApp?.close();
+        this.#appConstructors.pop();
+        const ctor = this.#appConstructors[this.#appConstructors.length - 1];
+        this.currentApp = ctor ? new ctor(this as any) : undefined;
+        return this.currentApp;
+    }
     quit() {
+        this.currentApp?.close();
         this.#timeController.stop();
         this.root.destroy();
         for (const id of [...this.systems.keys()]) this.systems.remove(id);
