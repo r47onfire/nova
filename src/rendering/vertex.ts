@@ -34,3 +34,8 @@ export type VertexFormat<F extends StringMatrix> = readonly [
 export type Vertex<F extends StringMatrix> = Partial<
     Record<F[number][number], number>
 >;
+
+/** The field tuples of a vertex format. */
+export type FormatFields<T extends readonly VertexParameter<any>[]> = {
+    [K in keyof T]: T[K]["fields"];
+};

@@ -1,12 +1,10 @@
 import { Mat23, Mat23_transformPointV_m, Vec2_set } from "@r47onfire/game-math";
 import { SCRATCH_POINT } from "../utils";
-import { Vertex, VertexParameter } from "./vertex";
+import { FormatFields, Vertex, VertexParameter } from "./vertex";
 
-/**
- * The renderer's default vertex format.
- */
-export function makeDefaultVertexFormat(getTransform: () => Mat23) {
-    return [
+/** The renderer's default vertex format. */
+export const makeDefaultVertexFormat = (getTransform: () => Mat23) =>
+    [
         new VertexParameter("a_pos", ["x", "y", "z"] as const, 0, (data) => {
             Vec2_set(SCRATCH_POINT, data[0], data[1]);
             Mat23_transformPointV_m(
@@ -46,14 +44,9 @@ export function makeDefaultVertexFormat(getTransform: () => Mat23) {
             },
         ),
     ] as const;
-}
 
 export type DefaultVertexFormat = ReturnType<typeof makeDefaultVertexFormat>;
 
-export type DefaultVertexFields = {
-    [
-        K in keyof DefaultVertexFormat
-    ]: DefaultVertexFormat[K] extends VertexParameter<infer F> ? F : never;
-};
+export type DefaultVertexFields = FormatFields<DefaultVertexFormat>;
 
 export type DefaultVertex = Vertex<DefaultVertexFields>;

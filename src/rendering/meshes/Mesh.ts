@@ -27,7 +27,7 @@ export class Mesh<F extends StringMatrix> {
     // `vertices.length = 0` and rebuilds every draw allocates nothing once
     // it has grown to size. They assume the default vertex format.
 
-    /** Append one vertex; returns its index. */
+    /** "push vertex": Append one vertex; returns its index. */
     protected pv(
         x: number,
         y: number,
@@ -55,9 +55,9 @@ export class Mesh<F extends StringMatrix> {
     }
 
     /**
-     * Append a triangle fan around (cx, cy) through perimeter points. (GL has
-     * TRIANGLE_FAN primitive that does this for us on the GPU, but using that
-     * means it won't compose with other things.)
+     * "push fan": Append a triangle fan around (cx, cy) through perimeter
+     * points. (GL has TRIANGLE_FAN primitive that does this for us on the GPU,
+     * but using that means it won't compose with other things.)
      */
     protected pf(cx: number, cy: number, pts: Vec2[], color?: Color) {
         const center = this.pv(cx, cy, color);
@@ -71,8 +71,9 @@ export class Mesh<F extends StringMatrix> {
     }
 
     /**
-     * Append a polyline as segment quads with disc joints. This is the common
-     * line-drawing code behind PolylineMesh, LineMesh, and shape outlines.
+     * "push line": Append a polyline as segment quads with disc joints. This is
+     * the common line-drawing code behind PolylineMesh, LineMesh, and shape
+     * outlines.
      */
     protected pl(pts: Vec2[], closed: boolean, width: number, color?: Color) {
         if (pts.length < 2) return;

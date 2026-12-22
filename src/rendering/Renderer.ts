@@ -26,7 +26,7 @@ import {
     Vec2,
     Vec2_copy,
     Vec2_isZero,
-    Vec2_set
+    Vec2_set,
 } from "@r47onfire/game-math";
 import { from, last } from "lib0/array";
 import { isNumber } from "lib0/function";

@@ -12,7 +12,6 @@ import {
 import { describe, expect, test } from "bun:test";
 import { Registry } from "../src/registry";
 import { parseId } from "../src/registry/Id";
-import { Mesh } from "../src/rendering/meshes/Mesh";
 import {
     CircleMesh,
     EllipseMesh,
@@ -23,6 +22,7 @@ import {
     RectMesh,
     SpriteMesh,
 } from "../src/rendering/meshes";
+import { Mesh } from "../src/rendering/meshes/Mesh";
 import { glyphSpriteId, Sprite } from "../src/rendering/Sprite";
 
 const FORMAT = [] as never;
