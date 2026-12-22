@@ -14,7 +14,7 @@ import { GameObjEvents } from "../ecs/entity/GameObjEvents";
 import { GameObj } from "../ecs/entity/GameObjType";
 import { System, SystemID } from "../ecs/systems/System";
 import type Nova from "../index";
-import { InputEvents, InputSchema } from "../input/InputManager";
+import { InputEvents } from "../input/InputManager";
 import { InputID } from "../input/types/bindingTypes";
 import { TimeControllerEvents } from "../loop/TimeController";
 import { Holder, Registry, RegistryRegistry } from "../registry";
@@ -68,8 +68,8 @@ export interface ScreenOptions<
 > {
     /** Namespace this screen registers under, e.g. "aelith", "beepbox". */
     modId?: string;
-    /** Input intent schema for this screen; applied while it is current. */
-    input?: InputSchema<TButton, TStick, TPointer>;
+    /** Input contexts live while this screen is current. */
+    contexts?: string[];
     /** Share a parent's scripting VM / registries instead of fresh ones. */
     scripting?: ScriptingVM;
     rr?: RegistryRegistry;
@@ -108,7 +108,7 @@ export class Screen<
     ) {
         super();
         this.modId = options.modId ?? GAME.gameId;
-        this.inputSchema = options.input;
+        this.contexts = options.contexts ?? [];
         this.scripting = options.scripting ?? new ScriptingVM();
         this.rr = options.rr ?? new RegistryRegistry(this.modId);
         this.components =
@@ -122,15 +122,7 @@ export class Screen<
         this.root = new GameObjRaw(GAME as any, null as any, 0, [], []);
     }
 
-    inputSchema?: InputSchema<TButton, TStick, TPointer>;
-    /**
-     * Set/replace the input schema, e.g. once game data has loaded. Applies
-     * immediately if this screen is current.
-     */
-    setInputSchema(schema: InputSchema<TButton, TStick, TPointer>): void {
-        this.inputSchema = schema;
-        if (this.GAME.screen === this) this.GAME.input.applySchema(schema);
-    }
+    readonly contexts: string[];
 
     system(id: SystemID, implementation: System): Holder<System> {
         this.systems.remove(id);

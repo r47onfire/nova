@@ -1,6 +1,7 @@
 import { Color, COLOR_BLUE, Vec2 } from "@r47onfire/game-math";
 import { last } from "lib0/array";
 import { Screen } from "./app/Screen";
+import { ConfigOption } from "./config/ConfigOption";
 import {
     GameObjVersionManager,
     TRANSFORM_VERSION_MANAGER_SYMBOL,
@@ -9,10 +10,11 @@ import { System, type SystemID } from "./ecs/systems/System";
 import { InputManager, InputManagerOptions } from "./input/InputManager";
 import { InputID } from "./input/types/bindingTypes";
 import { TimeController, TimeControllerOptions } from "./loop/TimeController";
-import { Holder, RegistryRegistry } from "./registry";
+import { Holder, Registry, RegistryRegistry } from "./registry";
 import { Renderer, RendererOptions } from "./rendering/Renderer";
 export * from "@r47onfire/game-math";
 export * from "./app";
+export * from "./config/ConfigOption";
 
 export interface NovaOptions
     extends RendererOptions, InputManagerOptions, TimeControllerOptions {
@@ -32,6 +34,8 @@ export default class Nova {
     [TRANSFORM_VERSION_MANAGER_SYMBOL] = new GameObjVersionManager();
     /** Nova-level registries (sprites, fonts, input bindings). */
     readonly rr: RegistryRegistry;
+    /** All config options (including input actions), by id path. */
+    readonly config: Registry<ConfigOption<any>>;
     /**
      * Screen stack; screens[0] is the dummy root screen, never popped. Pushing
      * a screen is opening a sub-application; suspended screens stay alive. Nova
@@ -62,6 +66,7 @@ export default class Nova {
     constructor(options: NovaOptions) {
         this.gameId = options.gameId ?? "nova";
         this.rr = new RegistryRegistry(this.gameId);
+        this.config = this.rr.createBuiltin("config");
         this.input = new InputManager(
             this,
             options,
@@ -90,7 +95,7 @@ export default class Nova {
     pushScreen<T = void>(screen: Screen): Promise<T> {
         if (this.#screens.includes(screen))
             throw new Error("Screen is already on the stack");
-        this.input.applySchema(screen.inputSchema); // throws before push
+        this.input.liveContexts = new Set(screen.contexts);
         this.screen.onExit?.();
         this.#screens.push(screen);
         const { promise, resolve } = Promise.withResolvers<T>();
@@ -111,7 +116,7 @@ export default class Nova {
             popped.close();
         } finally {
             resolve?.(value);
-            this.input.applySchema(this.screen.inputSchema);
+            this.input.liveContexts = new Set(this.screen.contexts);
             this.screen.onEnter?.();
         }
         return this.screen;

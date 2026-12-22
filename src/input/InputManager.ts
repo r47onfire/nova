@@ -1,8 +1,7 @@
 import { V2_ZERO, Vec2 } from "@r47onfire/game-math";
-import { keys } from "lib0/object";
 import Nova from "..";
+import { InputAction } from "./InputAction";
 import { Registry } from "../registry/Registry";
-import { validateId } from "../registry/Id";
 import { Renderer } from "../rendering/Renderer";
 import { ButtonDetector } from "./ButtonDetector";
 import { DirectionalInputMerger } from "./DirectionalInputMerger";
@@ -20,17 +19,6 @@ import {
     InputSourceSemanticType,
     VirtualDirectionalInput,
 } from "./types/bindingTypes";
-
-/** Declarative input intent schema: intent id -> physical bindings. */
-export interface InputSchema<
-    TButton extends InputID,
-    TStick extends InputID,
-    TPointer extends InputID,
-> {
-    buttons?: Record<TButton, ButtonCombo[]>;
-    sticks?: Record<TStick, (Input | VirtualDirectionalInput<TButton>)[]>;
-    pointers?: Record<TPointer, Input[]>;
-}
 
 export interface InputManagerOptions
     extends TouchSourceOptions, GamepadOptions {}
@@ -171,30 +159,24 @@ export class InputManager<
     getPosValue(pointer: TPointer) {
         return this.#directional.positions.get(pointer) ?? V2_ZERO;
     }
-    /** Replace all bindings with a screen's schema (registries stay global). */
-    applySchema(schema: InputSchema<TButton, TStick, TPointer> = {}): void {
-        const { buttons = {}, sticks = {}, pointers = {} } = schema;
-        // Validate everything before mutating anything.
-        for (const k of keys(buttons)) validateId(k as any);
-        for (const k of keys(sticks)) validateId(k as any);
-        for (const k of keys(pointers)) validateId(k as any);
-        // Diff: only remove absent ids, only bind changed arrays, so
-        // Holders and pointer positions survive identical schemas.
-        for (const id of [...this.buttons.keys()])
-            if (!(id in buttons)) this.buttons.remove(id);
-        for (const id of [...this.sticks.keys()])
-            if (!(id in sticks)) this.sticks.remove(id);
-        for (const id of [...this.pointers.keys()])
-            if (!(id in pointers)) this.pointers.remove(id);
-        for (const k of keys(buttons) as TButton[])
-            if (this.buttons.get(k as any) !== buttons[k])
-                this.bindBtn(k, buttons[k]);
-        for (const k of keys(sticks) as TStick[])
-            if (this.sticks.get(k as any) !== sticks[k])
-                this.bindDir(k, sticks[k]);
-        for (const k of keys(pointers) as TPointer[])
-            if (this.pointers.get(k as any) !== pointers[k])
-                this.bindPos(k, pointers[k]);
+    /**
+     * Registered actions by intent id; bindings never move, contexts gate
+     * output.
+     */
+    readonly actions = new Map<string, InputAction>();
+    /** Contexts live on the current screen. */
+    liveContexts = new Set<string>();
+    registerAction(id: TButton, action: InputAction): InputAction {
+        this.actions.set(id, action);
+        this.bindBtn(id, action.get());
+        return action;
+    }
+    #isLive(id: string): boolean {
+        const contexts = this.actions.get(id)?.contexts;
+        if (!contexts || contexts.length === 0) return true;
+        for (let i = 0; i < contexts.length; i++)
+            if (this.liveContexts.has(contexts[i]!)) return true;
+        return false;
     }
     update(dt: number, width: number, height: number) {
         this.#buttonDetector.reset();
@@ -233,12 +215,25 @@ export class InputManager<
             2: down,
         } = this.#buttonDetector.result;
         for (i = 0; i < pressed.length; i++) {
+            if (!this.#isLive(pressed[i]!)) continue;
+            const action = this.actions.get(pressed[i]!);
+            if (action) {
+                action.pulse = true;
+                action.latch = !action.latch;
+            }
             this.#game.emit("buttondown", [pressed[i]!, ,]);
         }
         for (i = 0; i < released.length; i++) {
+            if (!this.#isLive(released[i]!)) continue;
             this.#game.emit("buttonup", [released[i]!, ,]);
         }
         down.forEach(this.#emitHeld);
+        this.actions.forEach((action, id) => {
+            action.continuous = this.#isLive(id)
+                ? (down.get(id as TButton) ?? 0)
+                : 0;
+            if (!action.pulse) action.pulse = false;
+        });
         // Handle directional
         this.#buttonDetector.values.forEach(this.#sendBtnValue);
         // TODO: integrate deltas to pointers and clamp to screen
