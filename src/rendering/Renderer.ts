@@ -853,7 +853,7 @@ export class Renderer {
     }
 
     drawLines(opt: DrawLinesOpt) {
-        if (opt.pts.length < 2) return;
+        if (opt.pts.length === 0) return;
         const mesh = this.#tempPolyline;
         mesh.pts = opt.pts;
         mesh.closed = opt.closed ?? false;

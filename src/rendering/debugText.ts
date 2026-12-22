@@ -161,12 +161,6 @@ export function drawDebugText(renderer: Renderer, opt: DrawDebugTextOpt): void {
                 point.y = cy + p.y * scale;
                 n++;
             }
-            if (n === 1) {
-                const point = (scratch[1] ??= new Vec2());
-                point.x = scratch[0]!.x;
-                point.y = scratch[0]!.y;
-                n = 2;
-            }
             const { text: _text, size: _size, anchor: _anchor, ...rest } = opt;
             renderer.drawLines({
                 ...rest,

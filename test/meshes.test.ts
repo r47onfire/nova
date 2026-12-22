@@ -197,3 +197,19 @@ describe("debug vector text", () => {
         expect(debugTextWidth("hello", 12)).toBe(50);
     });
 });
+
+describe("zero-length lines", () => {
+    test("every degenerate spelling draws exactly one disc", () => {
+        const oneDisc = 11.31; // octagon, r=2
+        for (const pts of [
+            [new Vec2(0, 0)],
+            [new Vec2(0, 0), new Vec2(0, 0)],
+            [new Vec2(0, 0), new Vec2(0, 0), new Vec2(0, 0)],
+        ]) {
+            const mesh = new PolylineMesh(FORMAT, pts);
+            mesh.width = 4;
+            mesh.update();
+            expect(triangleAreaSum(mesh)).toBeCloseTo(oneDisc, 1);
+        }
+    });
+});

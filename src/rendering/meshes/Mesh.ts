@@ -93,8 +93,16 @@ export class Mesh<F extends StringMatrix> {
         if (pts.length === 0) return;
         // Round caps and joints: a disc at every point. This also makes
         // a zero-length line (one point, or repeated points) draw a dot.
-        for (let i = 0; i < pts.length; i++)
+        for (let i = 0; i < pts.length; i++) {
+            // Skip consecutive repeats (and the closed wrap repeat) so a
+            // zero-length line draws exactly one disc, not one per point.
+            const prev = pts[(i + pts.length - 1) % pts.length]!;
+            if (pts[i]!.x === prev.x && pts[i]!.y === prev.y) {
+                if (i > 0 && (closed || i < pts.length)) continue;
+                if (closed && i === pts.length - 1) continue;
+            }
             this.pd(pts[i]!.x, pts[i]!.y, width / 2, color);
+        }
         if (pts.length < 2) return;
         const half = width / 2;
         const count = closed ? pts.length : pts.length - 1;
@@ -103,7 +111,8 @@ export class Mesh<F extends StringMatrix> {
                 b = pts[(i + 1) % pts.length]!;
             const dx = b.x - a.x,
                 dy = b.y - a.y;
-            const len = sqrt(dx * dx + dy * dy) || 1;
+            const len = sqrt(dx * dx + dy * dy);
+            if (len === 0) continue;
             const nx = (-dy / len) * half,
                 ny = (dx / len) * half;
             const base = this.vertices.length;
