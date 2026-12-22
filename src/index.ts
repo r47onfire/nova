@@ -3,7 +3,6 @@ import { last } from "lib0/array";
 import { Screen } from "./app/Screen";
 import { ConfigOption } from "./config/ConfigOption";
 import { ModRecord } from "./config/ModRecord";
-import { Assets } from "./assets/Assets";
 import {
     GameObjVersionManager,
     TRANSFORM_VERSION_MANAGER_SYMBOL,
@@ -40,7 +39,6 @@ export default class Nova {
     readonly rr: RegistryRegistry;
     /** All config options (including input actions), by id path. */
     readonly config: Registry<ConfigOption<any>>;
-    readonly assets: Assets;
     /** Persistent config values, separate from config option definitions. */
     readonly configValues: Registry<unknown>;
     /** Persistent index of installed mods: id -> where to download from. */
@@ -76,7 +74,6 @@ export default class Nova {
         this.gameId = options.gameId ?? "nova";
         this.rr = new RegistryRegistry(this.gameId);
         this.config = this.rr.createBuiltin("config");
-        this.assets = new Assets(this);
         this.configValues = this.rr.createBuiltin("config/values", {
             persistent: true,
         });

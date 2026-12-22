@@ -15,6 +15,7 @@ import { GameObj } from "../ecs/entity/GameObjType";
 import { System, SystemID } from "../ecs/systems/System";
 import type Nova from "../index";
 import { InputEvents } from "../input/InputManager";
+import { Assets } from "../assets/Assets";
 import { InputID } from "../input/types/bindingTypes";
 import { TimeControllerEvents } from "../loop/TimeController";
 import { Holder, Registry, RegistryRegistry } from "../registry";
@@ -73,6 +74,7 @@ export interface ScreenOptions<
     /** Share a parent's scripting VM / registries instead of fresh ones. */
     scripting?: ScriptingVM;
     rr?: RegistryRegistry;
+    assets?: Assets;
 }
 
 /**
@@ -94,6 +96,7 @@ export class Screen<
     readonly modId: string;
     readonly scripting: ScriptingVM;
     readonly rr: RegistryRegistry;
+    readonly assets: Assets;
     readonly components: Registry<CompCtor>;
     readonly systems: Registry<System>;
     readonly root: GameObjRaw;
@@ -111,12 +114,12 @@ export class Screen<
         this.contexts = options.contexts ?? [];
         this.scripting = options.scripting ?? new ScriptingVM();
         this.rr = options.rr ?? new RegistryRegistry(this.modId);
-        this.components =
-            (this.rr.get(`${this.rr.gameId}:component` as any) as any) ??
-            this.rr.createBuiltin<CompCtor>("component", { synced: true });
-        this.systems =
-            (this.rr.get(`${this.rr.gameId}:system` as any) as any) ??
-            this.rr.createBuiltin<System>("system", { synced: true });
+        this.assets =
+            options.assets ?? new Assets(GAME, GAME.gfx, this as Screen);
+        this.components = this.rr.getBuiltin<CompCtor>("component", {
+            synced: true,
+        });
+        this.systems = this.rr.getBuiltin<System>("system", { synced: true });
         this.systems.on("register", (e) => e.value.init(this as any));
         this.systems.on("remove", (e) => e.value.destroy());
         this.root = new GameObjRaw(GAME as any, null as any, 0, [], []);

@@ -1,85 +1,103 @@
-import type Nova from "..";
+import type Nova from "../index";
 import type { Screen } from "../app/Screen";
 import type { Id } from "../registry/Id";
 import { Holder, Registry } from "../registry";
-import { Sprite } from "../rendering/Sprite";
-import { Texture } from "../rendering/Texture";
+import { Font, Sprite } from "../rendering/Sprite";
+import { Renderer } from "../rendering/Renderer";
 
 export type AssetID = Id<"nova:asset">;
 
 /**
  * Asset kinds and their loaded types. One unified registry holds every asset;
  * the kind is what carries the type. Mods add kinds by declaration merging into
- * this interface and registering a loader.
+ * this interface and registering a loader. There is no generic "json" kind -- a
+ * JSON asset has a format, so it gets its own kind (e.g. "tilemap") whose
+ * loader parses and validates it.
  */
 export interface AssetKinds {
     sprite: Sprite;
-    texture: Texture;
+    font: Font;
     image: ImageBitmap;
-    json: unknown;
     text: string;
     sound: AudioBuffer;
+    music: HTMLAudioElement;
 }
 
 export type AssetKind = keyof AssetKinds;
 
-export interface Asset<K extends AssetKind = AssetKind> {
-    id: AssetID;
-    kind: K;
-    src: string;
-    /** Resolves with the loaded value; rejects on load failure. */
-    promise: Promise<AssetKinds[K]>;
+/** One asset, Kaplay-style: registered immediately, fills in on load. */
+export class Asset<K extends AssetKind = AssetKind> {
     value?: AssetKinds[K];
-    loaded: boolean;
+    loaded = false;
     error?: unknown;
+    readonly promise: Promise<AssetKinds[K]>;
+
+    constructor(
+        readonly id: AssetID,
+        readonly kind: K,
+        readonly src: URL,
+        load: () => Promise<AssetKinds[K]>,
+        onLoaded: () => void,
+        onError: (error: unknown) => void,
+    ) {
+        this.promise = load().then(
+            (value) => {
+                this.value = value;
+                this.loaded = true;
+                onLoaded();
+                return value;
+            },
+            (error) => {
+                this.error = error;
+                onError(error);
+                throw error;
+            },
+        );
+    }
 }
 
 export type AssetLoader<K extends AssetKind> = (
     game: Nova,
-    src: string,
+    renderer: Renderer,
+    src: URL,
     options?: unknown,
 ) => Promise<AssetKinds[K]>;
 
 /**
- * Unified, strongly-typed asset loading (Kaplay-shaped, registry-backed).
- * `load(id, "sprite", src)` returns Promise<Sprite>; the asset itself is
- * registered immediately so holders bind before it finishes loading, and the
- * entry is replaced/mutated in place when it arrives.
+ * Unified, strongly-typed asset loading. Each screen has its own asset
+ * registry, shared with sub-screens by passing it in ScreenOptions like
+ * scripting/rr. `load(id, "sprite", src)` returns Promise<Sprite>; the Asset
+ * registers immediately so holders bind before it finishes loading.
  */
 export class Assets {
     readonly registry: Registry<Asset>;
     #loaders = new Map<string, AssetLoader<any>>();
-    #root = "";
+    #root = new URL(document.baseURI);
 
-    constructor(private game: Nova) {
-        this.registry = game.rr.createBuiltin<Asset>("asset", {
-            synced: true,
-        });
-        this.defineLoader("image", async (_game, src) => {
+    constructor(
+        private game: Nova,
+        private renderer: Renderer,
+        private screen: Screen,
+    ) {
+        this.registry = screen.rr.getBuiltin<Asset>("asset", { synced: true });
+        this.defineLoader("image", async (_game, _renderer, src) => {
             const response = await fetch(src);
             if (!response.ok)
                 throw new Error(`load ${src}: ${response.status}`);
             return createImageBitmap(await response.blob());
         });
-        this.defineLoader("json", async (_game, src) => {
-            const response = await fetch(src);
-            if (!response.ok)
-                throw new Error(`load ${src}: ${response.status}`);
-            return response.json();
-        });
-        this.defineLoader("text", async (_game, src) => {
+        this.defineLoader("text", async (_game, _renderer, src) => {
             const response = await fetch(src);
             if (!response.ok)
                 throw new Error(`load ${src}: ${response.status}`);
             return response.text();
         });
-        // sprite/texture/sound loaders register from rendering/audio once
-        // the texture packer and sound system land.
+        // TODO: texture packer and sound system items
     }
 
-    /** Prefix prepended to relative srcs (Kaplay's loadRoot). */
-    setRoot(root: string): void {
-        this.#root = root;
+    /** Base URL relative srcs resolve against (Kaplay's loadRoot). */
+    set root(root: string | URL) {
+        this.#root = new URL(root, document.baseURI);
     }
 
     defineLoader<K extends AssetKind>(kind: K, loader: AssetLoader<K>): void {
@@ -89,39 +107,23 @@ export class Assets {
     load<K extends AssetKind>(
         id: AssetID,
         kind: K,
-        src: string,
+        src: string | URL,
         options?: unknown,
-        screen?: Screen,
     ): Promise<AssetKinds[K]> {
         const loader = this.#loaders.get(kind);
         if (!loader) throw new Error(`no loader for asset kind "${kind}"`);
-        const fullSrc =
-            this.#root && !/^(https?:|data:|blob:|\/)/.test(src)
-                ? this.#root + src
-                : src;
-        const asset: Asset<K> = {
+        const url = new URL(src, this.#root);
+        const asset = new Asset(
             id,
             kind,
-            src: fullSrc,
-            loaded: false,
-            promise: undefined as any,
-        };
-        asset.promise = loader(this.game, fullSrc, options).then(
-            (value) => {
-                asset.value = value;
-                asset.loaded = true;
-                this.game.emit("loaded", undefined);
-                return value;
-            },
-            (error) => {
-                asset.error = error;
-                this.game.emit("loaderror", [id, error]);
-                throw error;
-            },
+            url,
+            () => loader(this.game, this.renderer, url, options),
+            () => this.game.emit("loaded", undefined),
+            (error) => this.game.emit("loaderror", [id, error]),
         );
         this.registry.remove(id);
         this.registry.register(id, asset as Asset);
-        if (screen) void screen.trackLoading(asset.promise.catch(() => {}));
+        this.screen.trackLoading(asset.promise.catch(() => {}));
         return asset.promise;
     }
 

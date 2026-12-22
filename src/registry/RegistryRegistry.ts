@@ -31,4 +31,13 @@ export class RegistryRegistry extends Registry<Registry<unknown>> {
     createBuiltin<T>(path: string, options: RegistryOptions = {}): Registry<T> {
         return this.createRegistry<T>(`${this.gameId}:${path}` as Id, options);
     }
+    /**
+     * Get or create one of the game's built-in registries (see
+     * {@link createBuiltin}).
+     */
+    getBuiltin<T>(path: string, options: RegistryOptions = {}): Registry<T> {
+        const existing = this.get(`${this.gameId}:${path}` as Id);
+        if (existing) return existing as Registry<T>;
+        return this.createBuiltin(path, options);
+    }
 }
