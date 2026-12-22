@@ -57,7 +57,7 @@ import {
     UniformEntry,
     UniformType,
 } from "./Shader";
-import { Font, Sprite, SpriteID } from "./Sprite";
+import { Font, SpriteID } from "./Sprite";
 import { Stencil } from "./stencil";
 import { TexFilter, Texture, TexWrapMode } from "./Texture";
 
@@ -199,10 +199,13 @@ export interface DrawSpriteOpt extends DrawOpt {
 export interface DrawUVQuadOpt extends DrawOpt {
     width: number;
     height: number;
-    /** Sprite whose texture is sampled. */
-    sprite: SpriteID;
-    /** Sub-rectangle of the sprite to sample, in 0..1 sprite space. */
-    quad: Quad;
+    /**
+     * Sprite whose texture is sampled. Optional: without one the quad is plain
+     * 0..1 UV space, for fragment-shader-generated content.
+     */
+    sprite?: SpriteID;
+    /** Sub-rectangle to sample, in 0..1 sprite space. Default full. */
+    quad?: Quad;
 }
 
 /** Encompasses all of the gfx stuff as well as render batching */
@@ -218,7 +221,7 @@ export class Renderer {
     #defaultShader: Shader<(typeof this)["defaultVertexFormat"]>;
     #camMatrix: Mat4 = M4_IDENTITY;
     #namedShaders = new Map<string, Shader<any>>();
-    #internalTextures: Partial<Record<InternalTexture, Sprite>> = {};
+    #internalTextures: Partial<Record<InternalTexture, TexRegion>> = {};
     #frameBuffer!: FrameBuffer;
     #width = -1;
     #height = -1;
@@ -233,7 +236,7 @@ export class Renderer {
      * entries here; glyphs of a font are sprites keyed `<font id>/<unicode
      * codepoint>`.
      */
-    readonly sprites: Registry<Sprite>;
+    readonly sprites: Registry<TexRegion>;
     /** Fonts, keyed `${gameId}:font`. */
     readonly fonts: Registry<Font>;
     readonly defaultVertexFormat = makeDefaultVertexFormat(
@@ -241,7 +244,7 @@ export class Renderer {
     );
     constructor(game: Nova, options: RendererOptions) {
         this.#game = game;
-        this.sprites = game.rr.createBuiltin<Sprite>("sprite", {
+        this.sprites = game.rr.createBuiltin<TexRegion>("sprite", {
             synced: true,
         });
         this.fonts = game.rr.createBuiltin<Font>("font", { synced: true });
@@ -348,7 +351,7 @@ export class Renderer {
             TexFilter.NEAREST,
             TexWrapMode.CLAMP,
         );
-        this.#internalTextures[InternalTexture.SCREEN] = new Sprite(
+        this.#internalTextures[InternalTexture.SCREEN] = new TexRegion(
             fbTex,
             new Quad(0, 0, 1, 1),
         );
@@ -443,7 +446,9 @@ export class Renderer {
         }
     }
     /** Resolve a texture name: internal textures first, then sprites. */
-    #spriteFor(tex: string | InternalTexture | undefined): Sprite | undefined {
+    #spriteFor(
+        tex: string | InternalTexture | undefined,
+    ): TexRegion | undefined {
         if (tex === undefined) return undefined;
         return (
             this.#internalTextures[tex as InternalTexture] ??
@@ -508,7 +513,7 @@ export class Renderer {
                     const field = fields[i]!;
                     data.push(
                         vertex[field] ??
-                            (isNumber(fill) ? fill : (fill?.[i] ?? 0)),
+                        (isNumber(fill) ? fill : (fill?.[i] ?? 0)),
                     );
                 }
                 transform?.(data, mod, texQuad);
@@ -665,31 +670,31 @@ export class Renderer {
         Exclude<ShapeType, ShapeType.COMPOUND>,
         ShapeMesh<any, any>
     > = {
-        [ShapeType.CIRCLE]: new CircleMesh(
-            this.defaultVertexFormat,
-            this.#tempCircle,
-        ),
-        [ShapeType.ELLIPSE]: new EllipseMesh(
-            this.defaultVertexFormat,
-            this.#tempEllipse,
-        ),
-        [ShapeType.LINE]: new LineMesh(
-            this.defaultVertexFormat,
-            this.#tempLine,
-        ),
-        [ShapeType.POINT]: new PointMesh(
-            this.defaultVertexFormat,
-            new Point(new Vec2()),
-        ),
-        [ShapeType.POLYGON]: new PolygonMesh(
-            this.defaultVertexFormat,
-            this.#tempPolygon,
-        ),
-        [ShapeType.RECTANGLE]: new RectMesh(
-            this.defaultVertexFormat,
-            this.#tempRect,
-        ),
-    };
+            [ShapeType.CIRCLE]: new CircleMesh(
+                this.defaultVertexFormat,
+                this.#tempCircle,
+            ),
+            [ShapeType.ELLIPSE]: new EllipseMesh(
+                this.defaultVertexFormat,
+                this.#tempEllipse,
+            ),
+            [ShapeType.LINE]: new LineMesh(
+                this.defaultVertexFormat,
+                this.#tempLine,
+            ),
+            [ShapeType.POINT]: new PointMesh(
+                this.defaultVertexFormat,
+                new Point(new Vec2()),
+            ),
+            [ShapeType.POLYGON]: new PolygonMesh(
+                this.defaultVertexFormat,
+                this.#tempPolygon,
+            ),
+            [ShapeType.RECTANGLE]: new RectMesh(
+                this.defaultVertexFormat,
+                this.#tempRect,
+            ),
+        };
     #tempPolyline = new PolylineMesh<any>(this.defaultVertexFormat);
     #scratchMesh = new Mesh<any>(this.defaultVertexFormat, [], []);
     #bboxRect = new Rect(new Vec2(), 0, 0);
@@ -894,7 +899,8 @@ export class Renderer {
     }
 
     drawUVQuad(opt: DrawUVQuadOpt) {
-        const { width: w, height: h, quad } = opt;
+        const { width: w, height: h } = opt;
+        const quad = opt.quad ?? Quad_UNIT;
         const bbox = this.#bboxRect;
         bbox.pos.x = bbox.pos.y = 0;
         bbox.width = w;
@@ -990,8 +996,8 @@ export class Renderer {
             stencil === Stencil.SUBTRACT
                 ? NOTEQUAL
                 : stencil === Stencil.INTERSECT
-                  ? EQUAL
-                  : NEVER,
+                    ? EQUAL
+                    : NEVER,
             1,
             255,
         );
@@ -1038,3 +1044,27 @@ export class Renderer {
         return this.#height;
     }
 }
+
+
+/**
+ * One packed image. The renderer owns packing: `tex`/`quad` are where it
+ * currently lives in the atlas and change on repack -- game code should use the
+ * id and `width`/`height`, never the atlas location.
+ */
+class TexRegion {
+    constructor(
+        /** @internal Atlas texture; renderer/packer only. */
+        public tex: Texture,
+        /** @internal UV sub-rectangle in the atlas; renderer/packer only. */
+        public quad: Quad
+    ) { }
+
+    get width(): number {
+        return this.quad.w * this.tex.width;
+    }
+    get height(): number {
+        return this.quad.h * this.tex.height;
+    }
+}
+
+export { type TexRegion };

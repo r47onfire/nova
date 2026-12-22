@@ -1,33 +1,10 @@
-import { Quad } from "@r47onfire/game-math";
 import type { Id } from "../registry/Id";
-import { Texture } from "./Texture";
 
 /** Id of a sprite asset. */
 export type SpriteID = Id<"nova:sprite">;
 
 /** Id of a font asset. */
 export type FontID = Id<"nova:font">;
-
-/**
- * One packed image. The renderer owns packing: `tex`/`quad` are where it
- * currently lives in the atlas and change on repack -- game code should use the
- * id and `width`/`height`, never the atlas location.
- */
-export class Sprite {
-    constructor(
-        /** @internal Atlas texture; renderer/packer only. */
-        public tex: Texture,
-        /** @internal UV sub-rectangle in the atlas; renderer/packer only. */
-        public quad: Quad,
-    ) {}
-
-    get width(): number {
-        return this.quad.w * this.tex.width;
-    }
-    get height(): number {
-        return this.quad.h * this.tex.height;
-    }
-}
 
 /**
  * A font, however it is provided. Text rendering switches on `kind`: bitmap

@@ -1,7 +1,8 @@
-import { Holder } from "../../registry/Registry";
+import { Holder, Registry } from "../../registry/Registry";
 import { StringMatrix } from "../../utils/types";
 import { RenderModifiers } from "../RenderModifiers";
-import { Sprite } from "../Sprite";
+import { SpriteID } from "../Sprite";
+import { TexRegion } from "../Renderer";
 import { VertexFormat } from "../vertex";
 import { Mesh } from "./Mesh";
 
@@ -20,22 +21,27 @@ export class SpriteMesh<F extends StringMatrix> extends Mesh<F> {
     flipX = false;
     flipY = false;
 
+    #region: Holder<TexRegion>;
+
     constructor(
         format: VertexFormat<F>,
-        public sprite: Holder<Sprite>,
+        /** Sprite to texture with, by id. */
+        public sprite: SpriteID,
+        sprites: Registry<TexRegion>,
         mod: RenderModifiers = {},
     ) {
         super(format, [{}, {}, {}, {}] as never, [0, 1, 3, 1, 2, 3], mod);
+        this.#region = sprites.getDeferred(sprite);
         this.update();
     }
 
     override update() {
-        if (!this.sprite.isBound()) {
+        if (!this.#region.isBound()) {
             this.indices.length = 0;
             return;
         }
-        const sprite = this.sprite.get();
-        this.mod.tex = this.sprite.id;
+        const sprite = this.#region.get();
+        this.mod.tex = this.sprite;
         const w = this.width || sprite.width;
         const h = this.height || sprite.height;
         const u0 = this.flipX ? 1 : 0,

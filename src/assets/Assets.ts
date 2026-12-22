@@ -2,7 +2,7 @@ import type Nova from "../index";
 import type { Screen } from "../app/Screen";
 import type { Id } from "../registry/Id";
 import { Holder, Registry } from "../registry";
-import { Font, Sprite } from "../rendering/Sprite";
+import { Font, SpriteID } from "../rendering/Sprite";
 import { Renderer } from "../rendering/Renderer";
 
 export type AssetID = Id<"nova:asset">;
@@ -15,7 +15,7 @@ export type AssetID = Id<"nova:asset">;
  * loader parses and validates it.
  */
 export interface AssetKinds {
-    sprite: Sprite;
+    sprite: SpriteID;
     font: Font;
     image: ImageBitmap;
     text: string;
@@ -66,7 +66,7 @@ export type AssetLoader<K extends AssetKind> = (
 /**
  * Unified, strongly-typed asset loading. Each screen has its own asset
  * registry, shared with sub-screens by passing it in ScreenOptions like
- * scripting/rr. `load(id, "sprite", src)` returns Promise<Sprite>; the Asset
+ * scripting/rr. `load(id, "sprite", src)` returns Promise<SpriteID>; the Asset
  * registers immediately so holders bind before it finishes loading.
  */
 export class Assets {
