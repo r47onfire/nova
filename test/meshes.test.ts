@@ -10,7 +10,6 @@ import {
     Vec2,
 } from "@r47onfire/game-math";
 import { describe, expect, test } from "bun:test";
-import { Registry } from "../src/registry";
 import { parseId } from "../src/registry/Id";
 import {
     CircleMesh,
@@ -126,33 +125,31 @@ describe("shape meshes", () => {
 });
 
 describe("SpriteMesh", () => {
-    test("follows its sprite registration and repacks", () => {
-        const sprites = new Registry<Sprite>("test:sprite" as never);
-        const mesh = new SpriteMesh(FORMAT, sprites.getDeferred("test:bean"));
+    test("sizes from the sprite id via the renderer", () => {
+        const mesh = new SpriteMesh(FORMAT, "test:bean" as never);
+        let size: { width: number; height: number } | undefined;
+        const renderer = { spriteSize: () => size } as never;
+
         // Unregistered: draws nothing.
+        mesh.update(renderer);
         expect(mesh.indices.length).toBe(0);
 
-        const sprite: Sprite = {
-            tex: { width: 256, height: 128 } as never,
-            quad: new Quad(0, 0, 0.25, 0.5),
-        };
-        sprites.register("test:bean", sprite);
-        mesh.update();
+        size = { width: 64, height: 64 };
+        mesh.update(renderer);
         expect(mesh.mod.tex).toBe("test:bean");
         expect(mesh.indices).toEqual([0, 1, 3, 1, 2, 3]);
-        // 0.25 * 256 wide, 0.5 * 128 tall.
         expect(mesh.vertices[2]).toMatchObject({ x: 64, y: 64, u: 1, v: 1 });
 
-        // Repack: same sprite, new quad.
-        sprite.quad = new Quad(0.5, 0, 0.5, 1);
-        mesh.update();
+        // Repack: same id, new size.
+        size = { width: 128, height: 128 };
+        mesh.update(renderer);
         expect(mesh.vertices[2]).toMatchObject({ x: 128, y: 128 });
 
         // Explicit size wins over the sprite's.
         mesh.width = 10;
         mesh.height = 20;
         mesh.flipX = true;
-        mesh.update();
+        mesh.update(renderer);
         expect(mesh.vertices[0]).toMatchObject({ x: 0, y: 0, u: 1, v: 0 });
         expect(mesh.vertices[2]).toMatchObject({ x: 10, y: 20, u: 0, v: 1 });
     });
