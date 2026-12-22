@@ -148,16 +148,17 @@ describe("component constructors", () => {
 
 describe("input binding registries", () => {
     test("bindings register, rebind, and remove through the registries", () => {
+        const fakeTarget = {
+            addEventListener() {},
+            removeEventListener() {},
+        };
+        (globalThis as any).document = (globalThis as any).window = fakeTarget;
         const scope = new RegistryRegistry("test");
         const input = new InputManager<
             "test:jump" | "mod:dash",
             InputID,
             InputID
-        >(
-            { rr: scope } as never,
-            {} as never,
-            { canvas: document.createElement("a") } as never,
-        );
+        >({ rr: scope } as never, {} as never, { canvas: fakeTarget } as never);
         expect(input.buttons.key).toBe("test:input/button" as never);
         expect(input.sticks.key).toBe("test:input/stick" as never);
         expect(input.pointers.key).toBe("test:input/pointer" as never);
@@ -249,16 +250,15 @@ describe("persistent registry", () => {
         await clearStores();
         const { sloink } = await import("sloink");
         await new Promise<void>((resolve) => {
-            const req = indexedDB.open("nova-registries");
-            req.onupgradeneeded = () =>
-                req.result.createObjectStore("test:vals");
+            const req = indexedDB.open("nova-registries", 2);
+            req.onupgradeneeded = () => req.result.createObjectStore("entries");
             req.onsuccess = () => {
                 const store = req.result
-                    .transaction("test:vals", "readwrite")
-                    .objectStore("test:vals");
-                store.put(sloink(1), "aelith:good");
-                store.put(sloink(2), "BAD ID");
-                store.put(sloink(3), "aelith:later");
+                    .transaction("entries", "readwrite")
+                    .objectStore("entries");
+                store.put(sloink(1), "test:vals\naelith:good");
+                store.put(sloink(2), "test:vals\nBAD ID");
+                store.put(sloink(3), "test:vals\naelith:later");
                 req.result.close();
                 resolve();
             };
@@ -267,11 +267,11 @@ describe("persistent registry", () => {
         expect([...reg.keys()]).toEqual(["aelith:good", "aelith:later"]);
         // Loading alone must not rewrite storage: bad entry still there.
         const keys = await new Promise<string[]>((resolve) => {
-            const req = indexedDB.open("nova-registries");
+            const req = indexedDB.open("nova-registries", 2);
             req.onsuccess = () => {
                 const getKeys = req.result
-                    .transaction("test:vals")
-                    .objectStore("test:vals")
+                    .transaction("entries")
+                    .objectStore("entries")
                     .getAllKeys();
                 getKeys.onsuccess = () => {
                     req.result.close();
@@ -279,7 +279,7 @@ describe("persistent registry", () => {
                 };
             };
         });
-        expect(keys).toContain("BAD ID");
+        expect(keys).toContain("test:vals\nBAD ID");
     });
 
     test("non-serializable values are rejected at register time", async () => {
@@ -306,5 +306,45 @@ describe("persistent registry", () => {
         const id = reg.ensureId(holder.entry()!);
         await flush();
         expect((await reload<number>("test:orphans")).get(id as never)).toBe(1);
+    });
+
+    test("two persistent registries coexist in one database", async () => {
+        await clearStores();
+        // Nova's constructor shape: configValues first, then mods.
+        const values = await reload<number>("test:config/values");
+        const mods = await reload<{ enabled: boolean }>("test:mods");
+        values.register("test:vol" as never, 5);
+        mods.register("beepbox:mod" as never, { enabled: true });
+        await flush();
+        expect(
+            (await reload<number>("test:config/values")).get(
+                "test:vol" as never,
+            ),
+        ).toBe(5);
+        expect(
+            (await reload<{ enabled: boolean }>("test:mods")).get(
+                "beepbox:mod" as never,
+            ),
+        ).toEqual({ enabled: true });
+    });
+
+    test("version 1 per-registry stores migrate on open", async () => {
+        await clearStores();
+        const { sloink } = await import("sloink");
+        await new Promise<void>((resolve) => {
+            const req = indexedDB.open("nova-registries", 1);
+            req.onupgradeneeded = () =>
+                req.result.createObjectStore("test:vals");
+            req.onsuccess = () => {
+                const tx = req.result.transaction("test:vals", "readwrite");
+                tx.objectStore("test:vals").put(sloink(7), "aelith:x");
+                tx.oncomplete = () => {
+                    req.result.close();
+                    resolve();
+                };
+            };
+        });
+        const reg = await reload<number>("test:vals");
+        expect(reg.get("aelith:x" as never)).toBe(7);
     });
 });

@@ -1,7 +1,7 @@
 import { NovaError } from "../errors";
 import { EventDispatcher } from "@r47onfire/game-math";
 import { ORPHAN_NAMESPACE, validateId, type Id } from "./Id";
-import { openDB, transact, put, del, getAllKeysValues } from "lib0/indexeddb";
+import { transact, put, del, getAllKeysValues } from "lib0/indexeddb";
 import { sloink, unsloink } from "sloink";
 
 /**
@@ -72,10 +72,12 @@ export interface RegistryOptions {
     /** Whether this registry syncs to multiplayer guests. */
     synced?: boolean;
     /**
-     * Persist entries to IndexedDB (one store per registry key), values
-     * sloink-encoded so Date/Map/Set/circular/prototypes survive. Loading is
-     * async -- holders bind late, `loaded` resolves when done. Keep values
-     * small (config values, mod metadata).
+     * Persist entries to IndexedDB (one shared store, keys prefixed by registry
+     * key -- a store per registry cannot be created after the database exists
+     * without a version bump), values sloink-encoded so
+     * Date/Map/Set/circular/prototypes survive. Loading is async -- holders
+     * bind late, `loaded` resolves when done. Keep values small (config values,
+     * mod metadata).
      */
     persistent?: boolean;
     /**
@@ -135,24 +137,61 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
     readonly loaded: Promise<void>;
     #db: Promise<IDBDatabase> | undefined;
     #loading = false;
+    /** Storage key prefix: registry key, then entry id. Ids contain no dollar sign. */
+    get #prefix(): string {
+        return `${this.key}$`;
+    }
     async #store(access: "readwrite" | "readonly") {
-        this.#db ??= openDB("nova-registries", (db) => {
-            if (!db.objectStoreNames.contains(this.key))
-                db.createObjectStore(this.key);
+        this.#db ??= new Promise<IDBDatabase>((resolve, reject) => {
+            // Version 2: single "entries" store. Version 1 had one store
+            // per registry, which silently never created stores for any
+            // registry after the first; migrate those stores' entries.
+            const req = indexedDB.open("nova-registries", 2);
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains("entries"))
+                    db.createObjectStore("entries");
+                const tx = req.transaction!;
+                const entries = tx.objectStore("entries");
+                for (const name of Array.from(db.objectStoreNames)) {
+                    if (name === "entries") continue;
+                    const cursorReq = tx.objectStore(name).openCursor();
+                    cursorReq.onsuccess = () => {
+                        const cursor = cursorReq.result;
+                        if (cursor) {
+                            entries.put(cursor.value, `${name}\n${cursor.key}`);
+                            cursor.continue();
+                        } else db.deleteObjectStore(name);
+                    };
+                }
+            };
+            req.onsuccess = () => {
+                const db = req.result;
+                db.onversionchange = () => db.close();
+                resolve(db);
+            };
+            req.onerror = () => reject(req.error);
         });
-        return transact(await this.#db, [this.key], access)[0]!;
+        return transact(await this.#db, ["entries"], access)[0]!;
     }
     async #load(): Promise<void> {
         try {
             const store = await this.#store("readonly");
-            const pairs = await getAllKeysValues(store);
+            const pairs = await getAllKeysValues(
+                store,
+                IDBKeyRange.bound(this.#prefix, `${this.#prefix}\uffff`),
+            );
             this.#loading = true;
             try {
                 for (const { k, v } of pairs) {
                     try {
-                        this.register(k as Id, unsloink(v) as T, {
-                            allowOrphan: true,
-                        });
+                        this.register(
+                            (k as string).slice(this.#prefix.length) as Id,
+                            unsloink(v) as T,
+                            {
+                                allowOrphan: true,
+                            },
+                        );
                     } catch {
                         // skip the bad entry, keep loading the rest
                     }
@@ -175,7 +214,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         const encoded: [string, unknown][] = [];
         for (const entry of this.#entryList)
             if (entry.id !== null)
-                encoded.push([entry.id, sloink(entry.value)]);
+                encoded.push([this.#prefix + entry.id, sloink(entry.value)]);
         this.#store("readwrite")
             .then(async (store) => {
                 for (const [id, value] of encoded)
@@ -188,7 +227,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
     #deleteStored(id: Id): void {
         if (!this.persistent || this.#loading) return;
         this.#store("readwrite")
-            .then((store) => del(store, id))
+            .then((store) => del(store, this.#prefix + id))
             .catch(() => {});
     }
     /**
