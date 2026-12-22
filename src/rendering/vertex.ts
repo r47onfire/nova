@@ -3,13 +3,13 @@ import { Quad } from "@r47onfire/game-math";
 import { StringMatrix } from "../utils/types";
 import { RenderModifiers } from "./RenderModifiers";
 
-export type VertexTransform<F extends string[]> = (
+export type VertexTransform<F extends readonly string[]> = (
     data: Tuple<number, F["length"]>,
     mod: Readonly<RenderModifiers>,
     quad: Readonly<Quad>,
 ) => void;
 
-export class VertexParameter<const F extends string[]> {
+export class VertexParameter<const F extends readonly string[]> {
     constructor(
         /** The name of the `in xxx` parameter in the vertex shader */
         public attr: string,

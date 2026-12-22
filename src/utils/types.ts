@@ -28,7 +28,7 @@ export type UniqueTuple<
           [K in Exclude<T, Acc[number]>]: UniqueTuple<T, N, [...Acc, K]>;
       }[Exclude<T, Acc[number]>];
 
-export type StringMatrix = string[][];
+export type StringMatrix = readonly (readonly string[])[];
 
 export type Strip<
     P extends string,

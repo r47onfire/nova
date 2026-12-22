@@ -9,4 +9,3 @@ export * from "./PolylineMesh";
 export * from "./RectMesh";
 export * from "./ShapeMesh";
 export * from "./SpriteMesh";
-

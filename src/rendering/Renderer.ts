@@ -12,7 +12,6 @@ import {
     Mat23_mul_Mat23_i,
     Mat23_rotateSelf,
     Mat23_scaleSelfV,
-    Mat23_transformPointV_m,
     Mat23_translateSelfV,
     Mat4,
     Point,
@@ -27,14 +26,15 @@ import {
     Vec2,
     Vec2_copy,
     Vec2_isZero,
-    Vec2_set,
+    Vec2_set
 } from "@r47onfire/game-math";
 import { from, last } from "lib0/array";
 import { isNumber } from "lib0/function";
 import { min } from "lib0/math";
 import Nova from "..";
 import { Registry } from "../registry";
-import { deepEqual, SCRATCH_POINT } from "../utils";
+import { deepEqual } from "../utils";
+import { DefaultVertex, makeDefaultVertexFormat } from "./defaultVertexFormat";
 import { FrameBuffer } from "./FrameBuffer";
 import {
     CircleMesh,
@@ -48,7 +48,7 @@ import {
     RectMesh,
     ShapeMesh,
 } from "./meshes";
-import { DefaultVertex, Mesh } from "./meshes/Mesh";
+import { Mesh } from "./meshes/Mesh";
 import { RenderModifiers } from "./RenderModifiers";
 import {
     BlendMode,
@@ -60,7 +60,6 @@ import {
 import { Font, Sprite, spriteHeight, SpriteID, spriteWidth } from "./Sprite";
 import { Stencil } from "./stencil";
 import { TexFilter, Texture, TexWrapMode } from "./Texture";
-import { VertexParameter } from "./vertex";
 
 export interface RendererEvents {
     resize: void;
@@ -237,46 +236,9 @@ export class Renderer {
     readonly sprites: Registry<Sprite>;
     /** Fonts, keyed `${gameId}:font`. */
     readonly fonts: Registry<Font>;
-    readonly defaultVertexFormat = [
-        new VertexParameter("a_pos", ["x", "y", "z"], 0, (data) => {
-            Vec2_set(SCRATCH_POINT, data[0], data[1]);
-            Mat23_transformPointV_m(
-                this.#transform,
-                SCRATCH_POINT,
-                SCRATCH_POINT,
-            );
-            data[0] = SCRATCH_POINT.x;
-            data[1] = SCRATCH_POINT.y;
-        }),
-        new VertexParameter(
-            "a_uv",
-            ["u", "v"],
-            Infinity, // inf == OOB, for primitives that don't set uv
-            (data, _mod, quad) => {
-                data[0] = quad.x + data[0] * quad.w;
-                data[1] = quad.y + data[1] * quad.h;
-            },
-        ),
-        new VertexParameter(
-            "a_color",
-            ["r", "g", "b", "a"],
-            [255, 255, 255, 1],
-            (data, { color, opacity }) => {
-                if (color) {
-                    // Multiply the two
-                    data[0] *= color.r / 255;
-                    data[1] *= color.g / 255;
-                    data[2] *= color.b / 255;
-                }
-                // and then normalize to 0-1
-                data[0] /= 255;
-                data[1] /= 255;
-                data[2] /= 255;
-                // Opacity is already normalized to 0-1
-                if (opacity !== undefined) data[3] *= opacity;
-            },
-        ),
-    ] as const;
+    readonly defaultVertexFormat = makeDefaultVertexFormat(
+        () => this.#transform,
+    );
     constructor(game: Nova, options: RendererOptions) {
         this.#game = game;
         this.sprites = game.rr.createBuiltin<Sprite>("sprite", {

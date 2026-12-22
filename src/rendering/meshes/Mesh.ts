@@ -4,15 +4,7 @@ import { StringMatrix } from "../../utils/types";
 import { RenderModifiers } from "../RenderModifiers";
 import { Vertex, VertexFormat } from "../vertex";
 
-/** The fields of the renderer's default vertex format. */
-export type DefaultVertexFields = [
-    ["x", "y", "z"],
-    ["u", "v"],
-    ["r", "g", "b", "a"],
-];
-
-/** A vertex in the renderer's default format; every field is optional. */
-export type DefaultVertex = Vertex<DefaultVertexFields>;
+import { DefaultVertex } from "../defaultVertexFormat";
 
 export class Mesh<F extends StringMatrix> {
     constructor(
