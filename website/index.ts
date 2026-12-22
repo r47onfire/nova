@@ -1,5 +1,11 @@
 import Nova, { Color, drawDebugText, Screen, Vec2 } from "../src";
 
+const testText = [
+    "!\"#$%&'()*+,-./0123456789:;<=>?@",
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`",
+    "abcdefghijklmnopqrstuvwxyz{|}~",
+].join("\n");
+
 const game = new Nova({});
 game.start(
     new (class extends Screen {
@@ -18,11 +24,7 @@ game.start(
                     color: new Color(0, 255, 0),
                 });
                 drawDebugText(r, {
-                    text: Array.from({ length: 127 - 33 }, (_, i) =>
-                        String.fromCharCode(i + 33),
-                    ).join(""),
-                    width: 2,
-                    size: 16,
+                    text: testText,
                     pos: new Vec2(10, 10),
                 });
             });

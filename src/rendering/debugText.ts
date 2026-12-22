@@ -5,8 +5,8 @@ import type { DrawOpt, Renderer } from "./Renderer";
 /**
  * Debug vector text: single-stroke ASCII glyphs drawn as paths with drawLines,
  * no texture packer or font asset needed. Glyphs live on a 4x6 grid (y down,
- * baseline at 6, cap height 0); each glyph is a list of polylines, encoded "x,y
- * x,y; x,y x,y".
+ * baseline at 6, cap height 0); each glyph is a list of polylines, encoded
+ * "xyxyxy;xyxyxy".
  */
 const GLYPHS: Record<string, Vec2[][]> = Object.fromEntries(
     Object.entries({
@@ -112,7 +112,10 @@ const GLYPHS: Record<string, Vec2[][]> = Object.fromEntries(
             .map((p) => [
                 ...p
                     .matchAll(/../g)
-                    .map(([[x, y]]) => new Vec2(parseInt(x!), parseInt(y!))),
+                    .map(
+                        ([[x, y]]) =>
+                            new Vec2(parseInt(x!, 36), parseInt(y!, 36)),
+                    ),
             ]),
     ]),
 );

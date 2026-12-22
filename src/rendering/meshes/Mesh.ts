@@ -6,6 +6,8 @@ import type { Renderer } from "../Renderer";
 import { RenderModifiers } from "../RenderModifiers";
 import { Vertex, VertexFormat } from "../vertex";
 
+const DISC_SCRATCH: Vec2[] = [];
+
 export class Mesh<F extends StringMatrix> {
     constructor(
         public format: VertexFormat<F>,
@@ -75,7 +77,24 @@ export class Mesh<F extends StringMatrix> {
      * the common line-drawing code behind PolylineMesh, LineMesh, and shape
      * outlines.
      */
+    /** Disc of radius half around (cx, cy): round cap / joint / dot. */
+    protected pd(cx: number, cy: number, half: number, color?: Color) {
+        const segments = 8;
+        for (let j = 0; j < segments; j++) {
+            const angle = (j / segments) * Math.PI * 2;
+            const point = (DISC_SCRATCH[j] ??= new Vec2());
+            point.x = cx + cos(angle) * half;
+            point.y = cy + sin(angle) * half;
+        }
+        this.pf(cx, cy, DISC_SCRATCH, color);
+    }
+
     protected pl(pts: Vec2[], closed: boolean, width: number, color?: Color) {
+        if (pts.length === 0) return;
+        // Round caps and joints: a disc at every point. This also makes
+        // a zero-length line (one point, or repeated points) draw a dot.
+        for (let i = 0; i < pts.length; i++)
+            this.pd(pts[i]!.x, pts[i]!.y, width / 2, color);
         if (pts.length < 2) return;
         const half = width / 2;
         const count = closed ? pts.length : pts.length - 1;
@@ -100,21 +119,6 @@ export class Mesh<F extends StringMatrix> {
                 base + 2,
                 base + 3,
             );
-            // Disc joint at b (except past the end of an open line).
-            if (closed || i < count - 1) {
-                const center = this.pv(b.x, b.y, color);
-                const segments = 8;
-                for (let j = 0; j <= segments; j++) {
-                    const angle = (j / segments) * Math.PI * 2;
-                    this.pv(
-                        b.x + cos(angle) * half,
-                        b.y + sin(angle) * half,
-                        color,
-                    );
-                    if (j > 0)
-                        this.indices.push(center, center + j, center + j + 1);
-                }
-            }
         }
     }
 }

@@ -99,7 +99,8 @@ describe("shape meshes", () => {
         );
         mesh.width = 4;
         mesh.update();
-        expect(triangleAreaSum(mesh)).toBe(400);
+        // Quad plus a round cap disc at each end (octagon, r=2).
+        expect(triangleAreaSum(mesh)).toBeCloseTo(400 + 2 * 11.31, 1);
     });
 
     test("PointMesh draws a disc", () => {
@@ -180,7 +181,7 @@ describe("font glyph sprites", () => {
 describe("debug vector text", () => {
     test("every printable ASCII character draws strokes", async () => {
         const { drawDebugText, debugTextWidth } =
-            await import("../src/rendering/VectorFont");
+            await import("../src/rendering/debugText");
         let calls = 0;
         const renderer = {
             drawLines: (opt: { pts: unknown[] }) => {

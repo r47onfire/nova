@@ -18,7 +18,7 @@ export * from "./app";
 export * from "./config/ConfigOption";
 export * from "./config/ModRecord";
 export * from "./assets/Assets";
-export * from "./rendering/VectorFont";
+export * from "./rendering/debugText";
 
 export interface NovaOptions
     extends RendererOptions, InputManagerOptions, TimeControllerOptions {
