@@ -7,3 +7,4 @@ jsdoc = true
 ignorePatterns = ["backolon/**"]
 [test]
 pathIgnorePatterns = ["backolon/**"]
+preload = ["./test/setup.ts"]

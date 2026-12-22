@@ -148,11 +148,6 @@ describe("component constructors", () => {
 
 describe("input binding registries", () => {
     test("bindings register, rebind, and remove through the registries", () => {
-        const fakeTarget = {
-            addEventListener() {},
-            removeEventListener() {},
-        };
-        (globalThis as any).document = (globalThis as any).window = fakeTarget;
         const scope = new RegistryRegistry("test");
         const input = new InputManager<
             "test:jump" | "mod:dash",
@@ -160,14 +155,17 @@ describe("input binding registries", () => {
             InputID
         >(
             { rr: scope } as never,
-            { buttons: { "test:jump": ["key/space"] } } as never,
-            { canvas: fakeTarget } as never,
+            {} as never,
+            { canvas: document.createElement("a") } as never,
         );
         expect(input.buttons.key).toBe("test:input/button" as never);
         expect(input.sticks.key).toBe("test:input/stick" as never);
         expect(input.pointers.key).toBe("test:input/pointer" as never);
         expect(scope.get("test:input/button")).toBe(input.buttons as never);
-        expect(input.getBtnBinding("test:jump")).toEqual(["key/space"]);
+        input.bindBtn("test:jump", ["key/space"] as never);
+        expect(input.getBtnBinding("test:jump")).toEqual([
+            "key/space",
+        ] as never);
 
         // Direct registration, as a mod would do.
         input.buttons.register("mod:dash", ["key/shift"]);
@@ -201,78 +199,112 @@ describe("input binding registries", () => {
 });
 
 describe("persistent registry", () => {
-    const store = new Map<string, string>();
-    (globalThis as any).localStorage = {
-        getItem: (k: string) => store.get(k) ?? null,
-        setItem: (k: string, v: string) => void store.set(k, v),
-    };
-    const reload = <T>(key: string) =>
-        new Registry<T>(key as never, { persistent: true });
-
-    test("entries survive a reload; removal persists too", () => {
-        store.clear();
-        const reg = reload<{ enabled: boolean }>("test:mods");
-        reg.register("beepbox:mod" as never, { enabled: true });
-        expect(reload("test:mods").get("beepbox:mod" as never)).toEqual({
-            enabled: true,
+    // fake-indexeddb (test/setup.ts) provides indexedDB.
+    const clearStores = () =>
+        new Promise<void>((resolve) => {
+            const req = indexedDB.deleteDatabase("nova-registries");
+            req.onsuccess = req.onerror = req.onblocked = () => resolve();
         });
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+    const reload = async <T>(key: string) => {
+        const reg = new Registry<T>(key as never, { persistent: true });
+        await reg.loaded;
+        return reg;
+    };
+
+    test("entries survive a reload; removal persists too", async () => {
+        await clearStores();
+        const reg = await reload<{ enabled: boolean }>("test:mods");
+        reg.register("beepbox:mod" as never, { enabled: true });
+        await flush();
+        expect((await reload("test:mods")).get("beepbox:mod" as never)).toEqual(
+            { enabled: true },
+        );
         reg.remove("beepbox:mod" as never);
-        expect(reload("test:mods").size).toBe(0);
+        await flush();
+        expect((await reload("test:mods")).size).toBe(0);
     });
 
-    test("in-place mutation persists only after save()", () => {
-        store.clear();
-        const reg = reload<{ enabled: boolean }>("test:mods");
+    test("in-place mutation persists only after save()", async () => {
+        await clearStores();
+        const reg = await reload<{ enabled: boolean }>("test:mods");
         reg.register("beepbox:mod" as never, { enabled: true });
+        await flush();
         reg.get("beepbox:mod" as never)!.enabled = false;
-        // The registry cannot see the mutation until save() is called.
         expect(
-            reload<{ enabled: boolean }>("test:mods").get(
+            (await reload<{ enabled: boolean }>("test:mods")).get(
                 "beepbox:mod" as never,
             )!.enabled,
         ).toBe(true);
         reg.save();
+        await flush();
         expect(
-            reload<{ enabled: boolean }>("test:mods").get(
+            (await reload<{ enabled: boolean }>("test:mods")).get(
                 "beepbox:mod" as never,
             )!.enabled,
         ).toBe(false);
     });
 
-    test("one bad stored entry does not truncate the rest", () => {
-        store.clear();
-        const raw = JSON.stringify({
-            "aelith:good": 1,
-            "BAD ID": 2,
-            "aelith:later": 3,
+    test("one bad stored entry does not truncate the rest", async () => {
+        await clearStores();
+        const { sloink } = await import("sloink");
+        await new Promise<void>((resolve) => {
+            const req = indexedDB.open("nova-registries");
+            req.onupgradeneeded = () =>
+                req.result.createObjectStore("test:vals");
+            req.onsuccess = () => {
+                const store = req.result
+                    .transaction("test:vals", "readwrite")
+                    .objectStore("test:vals");
+                store.put(sloink(1), "aelith:good");
+                store.put(sloink(2), "BAD ID");
+                store.put(sloink(3), "aelith:later");
+                req.result.close();
+                resolve();
+            };
         });
-        store.set("nova:registry:test:vals", raw);
-        const reg = reload<number>("test:vals");
+        const reg = await reload<number>("test:vals");
         expect([...reg.keys()]).toEqual(["aelith:good", "aelith:later"]);
-        // Loading alone must not rewrite storage.
-        expect(store.get("nova:registry:test:vals")).toBe(raw);
+        // Loading alone must not rewrite storage: bad entry still there.
+        const keys = await new Promise<string[]>((resolve) => {
+            const req = indexedDB.open("nova-registries");
+            req.onsuccess = () => {
+                const getKeys = req.result
+                    .transaction("test:vals")
+                    .objectStore("test:vals")
+                    .getAllKeys();
+                getKeys.onsuccess = () => {
+                    req.result.close();
+                    resolve(getKeys.result as string[]);
+                };
+            };
+        });
+        expect(keys).toContain("BAD ID");
     });
 
-    test("non-serializable values are rejected at register time", () => {
-        store.clear();
-        const reg = reload<unknown>("test:cfg");
+    test("non-serializable values are rejected at register time", async () => {
+        await clearStores();
+        const reg = await reload<unknown>("test:cfg");
         reg.register("aelith:good" as never, 42);
+        // Circular values sloink fine; functions do not.
         const circular: any = {};
         circular.self = circular;
-        expect(() => reg.register("aelith:bad" as never, circular)).toThrow();
-        expect(() =>
-            reg.register("aelith:undef" as never, undefined),
-        ).toThrow();
-        // The good entry still persisted; nothing was poisoned.
-        expect([...reload("test:cfg").keys()]).toEqual(["aelith:good"]);
+        reg.register("aelith:circ" as never, circular);
+        expect(() => reg.register("aelith:bad" as never, () => {})).toThrow();
+        await flush();
+        expect([...(await reload("test:cfg")).keys()].sort()).toEqual([
+            "aelith:circ",
+            "aelith:good",
+        ]);
     });
 
-    test("ensureId reinsertion persists and reloads", () => {
-        store.clear();
-        const reg = reload<number>("test:orphans");
+    test("ensureId reinsertion persists and reloads", async () => {
+        await clearStores();
+        const reg = await reload<number>("test:orphans");
         const holder = reg.register("aelith:x" as never, 1);
         reg.remove("aelith:x" as never);
         const id = reg.ensureId(holder.entry()!);
-        expect(reload<number>("test:orphans").get(id as never)).toBe(1);
+        await flush();
+        expect((await reload<number>("test:orphans")).get(id as never)).toBe(1);
     });
 });
