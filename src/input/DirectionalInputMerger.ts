@@ -1,4 +1,4 @@
-import { V2_ZERO, Vec2, Vec2_set } from "@r47onfire/game-math";
+import { V2_ZERO, Vec2, Vec2_copy, Vec2_set } from "@r47onfire/game-math";
 import { isString } from "lib0/function";
 import { Input, InputID, VirtualDirectionalInput } from "./types/bindingTypes";
 
@@ -78,7 +78,7 @@ export class DirectionalInputMerger<
             Vec2_set(
                 this.deltas.get(stick)!,
                 state.right - state.left,
-                state.up - state.down,
+                state.down - state.up,
             );
         }
     }
@@ -100,7 +100,7 @@ export class DirectionalInputMerger<
     positions = new Map<TPointer, Readonly<Vec2>>();
     // Bound once: an inline arrow in reset() would allocate every frame.
     #zeroDelta = (_: Readonly<Vec2>, key: TStick) => {
-        this.deltas.set(key, V2_ZERO);
+        Vec2_copy(V2_ZERO, this.deltas.get(key)!);
     };
     reset() {
         // Empty the moved list of everything that moved
