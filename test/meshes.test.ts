@@ -12,7 +12,7 @@ import {
 import { describe, expect, test } from "bun:test";
 import { Registry } from "../src/registry";
 import { parseId } from "../src/registry/Id";
-import { Mesh } from "../src/rendering/Mesh";
+import { Mesh } from "../src/rendering/meshes/Mesh";
 import {
     CircleMesh,
     EllipseMesh,

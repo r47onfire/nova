@@ -1,8 +1,8 @@
 import { Color, Vec2 } from "@r47onfire/game-math";
 import { StringMatrix } from "../../utils/types";
-import { Mesh } from "../Mesh";
 import { RenderModifiers } from "../RenderModifiers";
 import { VertexFormat } from "../vertex";
+import { Mesh } from "./Mesh";
 
 /**
  * A polyline through `pts`, drawn as segment quads with disc joints. Superclass

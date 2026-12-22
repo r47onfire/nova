@@ -1,8 +1,8 @@
 import { Color, Vec2 } from "@r47onfire/game-math";
 import { sqrt } from "lib0/math.js";
-import { StringMatrix } from "../utils/types";
-import { RenderModifiers } from "./RenderModifiers";
-import { Vertex, VertexFormat } from "./vertex";
+import { StringMatrix } from "../../utils/types";
+import { RenderModifiers } from "../RenderModifiers";
+import { Vertex, VertexFormat } from "../vertex";
 
 /** The fields of the renderer's default vertex format. */
 export type DefaultVertexFields = [

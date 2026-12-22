@@ -36,7 +36,6 @@ import Nova from "..";
 import { Registry } from "../registry";
 import { deepEqual, SCRATCH_POINT } from "../utils";
 import { FrameBuffer } from "./FrameBuffer";
-import { DefaultVertex, Mesh } from "./Mesh";
 import {
     CircleMesh,
     EllipseMesh,
@@ -49,6 +48,7 @@ import {
     RectMesh,
     ShapeMesh,
 } from "./meshes";
+import { DefaultVertex, Mesh } from "./meshes/Mesh";
 import { RenderModifiers } from "./RenderModifiers";
 import {
     BlendMode,

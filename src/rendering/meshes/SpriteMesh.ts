@@ -1,9 +1,9 @@
 import { Holder } from "../../registry/Registry";
 import { StringMatrix } from "../../utils/types";
-import { Mesh } from "../Mesh";
 import { RenderModifiers } from "../RenderModifiers";
 import { Sprite, spriteHeight, spriteWidth } from "../Sprite";
 import { VertexFormat } from "../vertex";
+import { Mesh } from "./Mesh";
 
 /**
  * A quad textured with one sprite from `game.sprites`, sized to the sprite's
