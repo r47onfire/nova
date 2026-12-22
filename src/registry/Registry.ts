@@ -1,7 +1,7 @@
 import { NovaError } from "../errors";
 import { EventDispatcher } from "@r47onfire/game-math";
 import { ORPHAN_NAMESPACE, validateId, type Id } from "./Id";
-import { transact, put, del, getAllKeysValues } from "lib0/indexeddb";
+import { openDB, transact, put, del, getAllKeysValues } from "lib0/indexeddb";
 import { sloink, unsloink } from "sloink";
 
 /**
@@ -137,40 +137,20 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
     readonly loaded: Promise<void>;
     #db: Promise<IDBDatabase> | undefined;
     #loading = false;
-    /** Storage key prefix: registry key, then entry id. Ids contain no dollar sign. */
+    /**
+     * Storage key prefix: registry key, then entry id. Ids contain no dollar
+     * sign.
+     */
     get #prefix(): string {
         return `${this.key}$`;
     }
     async #store(access: "readwrite" | "readonly") {
-        this.#db ??= new Promise<IDBDatabase>((resolve, reject) => {
-            // Version 2: single "entries" store. Version 1 had one store
-            // per registry, which silently never created stores for any
-            // registry after the first; migrate those stores' entries.
-            const req = indexedDB.open("nova-registries", 2);
-            req.onupgradeneeded = () => {
-                const db = req.result;
-                if (!db.objectStoreNames.contains("entries"))
-                    db.createObjectStore("entries");
-                const tx = req.transaction!;
-                const entries = tx.objectStore("entries");
-                for (const name of Array.from(db.objectStoreNames)) {
-                    if (name === "entries") continue;
-                    const cursorReq = tx.objectStore(name).openCursor();
-                    cursorReq.onsuccess = () => {
-                        const cursor = cursorReq.result;
-                        if (cursor) {
-                            entries.put(cursor.value, `${name}\n${cursor.key}`);
-                            cursor.continue();
-                        } else db.deleteObjectStore(name);
-                    };
-                }
-            };
-            req.onsuccess = () => {
-                const db = req.result;
-                db.onversionchange = () => db.close();
-                resolve(db);
-            };
-            req.onerror = () => reject(req.error);
+        // Single shared "entries" store, keys prefixed by registry key:
+        // stores can only be created in an upgrade, so one store per
+        // registry would silently never create stores after the first.
+        this.#db ??= openDB("nova-registries", (db) => {
+            if (!db.objectStoreNames.contains("entries"))
+                db.createObjectStore("entries");
         });
         return transact(await this.#db, ["entries"], access)[0]!;
     }

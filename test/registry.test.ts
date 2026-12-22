@@ -250,15 +250,15 @@ describe("persistent registry", () => {
         await clearStores();
         const { sloink } = await import("sloink");
         await new Promise<void>((resolve) => {
-            const req = indexedDB.open("nova-registries", 2);
+            const req = indexedDB.open("nova-registries");
             req.onupgradeneeded = () => req.result.createObjectStore("entries");
             req.onsuccess = () => {
                 const store = req.result
                     .transaction("entries", "readwrite")
                     .objectStore("entries");
-                store.put(sloink(1), "test:vals\naelith:good");
-                store.put(sloink(2), "test:vals\nBAD ID");
-                store.put(sloink(3), "test:vals\naelith:later");
+                store.put(sloink(1), "test:vals$aelith:good");
+                store.put(sloink(2), "test:vals$BAD ID");
+                store.put(sloink(3), "test:vals$aelith:later");
                 req.result.close();
                 resolve();
             };
@@ -267,7 +267,7 @@ describe("persistent registry", () => {
         expect([...reg.keys()]).toEqual(["aelith:good", "aelith:later"]);
         // Loading alone must not rewrite storage: bad entry still there.
         const keys = await new Promise<string[]>((resolve) => {
-            const req = indexedDB.open("nova-registries", 2);
+            const req = indexedDB.open("nova-registries");
             req.onsuccess = () => {
                 const getKeys = req.result
                     .transaction("entries")
@@ -279,7 +279,7 @@ describe("persistent registry", () => {
                 };
             };
         });
-        expect(keys).toContain("test:vals\nBAD ID");
+        expect(keys).toContain("test:vals$BAD ID");
     });
 
     test("non-serializable values are rejected at register time", async () => {
@@ -326,25 +326,5 @@ describe("persistent registry", () => {
                 "beepbox:mod" as never,
             ),
         ).toEqual({ enabled: true });
-    });
-
-    test("version 1 per-registry stores migrate on open", async () => {
-        await clearStores();
-        const { sloink } = await import("sloink");
-        await new Promise<void>((resolve) => {
-            const req = indexedDB.open("nova-registries", 1);
-            req.onupgradeneeded = () =>
-                req.result.createObjectStore("test:vals");
-            req.onsuccess = () => {
-                const tx = req.result.transaction("test:vals", "readwrite");
-                tx.objectStore("test:vals").put(sloink(7), "aelith:x");
-                tx.oncomplete = () => {
-                    req.result.close();
-                    resolve();
-                };
-            };
-        });
-        const reg = await reload<number>("test:vals");
-        expect(reg.get("aelith:x" as never)).toBe(7);
     });
 });
