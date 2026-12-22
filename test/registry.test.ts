@@ -17,7 +17,7 @@ describe("dynamic registry", () => {
 
     test("holder created before registration binds later", () => {
         const reg = new Registry<string>("test:things");
-        const holder = reg.holder("test:late");
+        const holder = reg.getDeferred("test:late");
         expect(holder.isBound()).toBe(false);
         expect(() => holder.get()).toThrow();
         reg.register("test:late", "here");
@@ -197,5 +197,82 @@ describe("input binding registries", () => {
         // The snapshot being iterated is unchanged by either.
         expect(list.map((e) => e.value)).toEqual([1, 2]);
         expect(reg.getList().map((e) => e.value)).toEqual([2, 3]);
+    });
+});
+
+describe("persistent registry", () => {
+    const store = new Map<string, string>();
+    (globalThis as any).localStorage = {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+    };
+    const reload = <T>(key: string) =>
+        new Registry<T>(key as never, { persistent: true });
+
+    test("entries survive a reload; removal persists too", () => {
+        store.clear();
+        const reg = reload<{ enabled: boolean }>("test:mods");
+        reg.register("beepbox:mod" as never, { enabled: true });
+        expect(reload("test:mods").get("beepbox:mod" as never)).toEqual({
+            enabled: true,
+        });
+        reg.remove("beepbox:mod" as never);
+        expect(reload("test:mods").size).toBe(0);
+    });
+
+    test("in-place mutation persists only after save()", () => {
+        store.clear();
+        const reg = reload<{ enabled: boolean }>("test:mods");
+        reg.register("beepbox:mod" as never, { enabled: true });
+        reg.get("beepbox:mod" as never)!.enabled = false;
+        // The registry cannot see the mutation until save() is called.
+        expect(
+            reload<{ enabled: boolean }>("test:mods").get(
+                "beepbox:mod" as never,
+            )!.enabled,
+        ).toBe(true);
+        reg.save();
+        expect(
+            reload<{ enabled: boolean }>("test:mods").get(
+                "beepbox:mod" as never,
+            )!.enabled,
+        ).toBe(false);
+    });
+
+    test("one bad stored entry does not truncate the rest", () => {
+        store.clear();
+        const raw = JSON.stringify({
+            "aelith:good": 1,
+            "BAD ID": 2,
+            "aelith:later": 3,
+        });
+        store.set("nova:registry:test:vals", raw);
+        const reg = reload<number>("test:vals");
+        expect([...reg.keys()]).toEqual(["aelith:good", "aelith:later"]);
+        // Loading alone must not rewrite storage.
+        expect(store.get("nova:registry:test:vals")).toBe(raw);
+    });
+
+    test("non-serializable values are rejected at register time", () => {
+        store.clear();
+        const reg = reload<unknown>("test:cfg");
+        reg.register("aelith:good" as never, 42);
+        const circular: any = {};
+        circular.self = circular;
+        expect(() => reg.register("aelith:bad" as never, circular)).toThrow();
+        expect(() =>
+            reg.register("aelith:undef" as never, undefined),
+        ).toThrow();
+        // The good entry still persisted; nothing was poisoned.
+        expect([...reload("test:cfg").keys()]).toEqual(["aelith:good"]);
+    });
+
+    test("ensureId reinsertion persists and reloads", () => {
+        store.clear();
+        const reg = reload<number>("test:orphans");
+        const holder = reg.register("aelith:x" as never, 1);
+        reg.remove("aelith:x" as never);
+        const id = reg.ensureId(holder.entry()!);
+        expect(reload<number>("test:orphans").get(id as never)).toBe(1);
     });
 });

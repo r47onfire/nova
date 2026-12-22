@@ -1,6 +1,8 @@
 import { NovaError } from "../errors";
 import { EventDispatcher } from "@r47onfire/game-math";
 import { ORPHAN_NAMESPACE, validateId, type Id } from "./Id";
+import { openDB, transact, put, del, getAllKeysValues } from "lib0/indexeddb";
+import { sloink, unsloink } from "sloink";
 
 /**
  * One registered thing. Holders and game objects reference the Entry object
@@ -70,9 +72,10 @@ export interface RegistryOptions {
     /** Whether this registry syncs to multiplayer guests. */
     synced?: boolean;
     /**
-     * Persist entries to localStorage under the registry key: loaded on
-     * creation, saved on every register/remove. Values must be
-     * JSON-serializable -- keep them small (config values, mod metadata).
+     * Persist entries to IndexedDB (one store per registry key), values
+     * sloink-encoded so Date/Map/Set/circular/prototypes survive. Loading is
+     * async -- holders bind late, `loaded` resolves when done. Keep values
+     * small (config values, mod metadata).
      */
     persistent?: boolean;
     /**
@@ -85,6 +88,13 @@ export interface RegistryOptions {
 export interface RegisterOptions {
     /** Refuse removal (throw) instead of orphaning. For engine-core entries. */
     pinned?: boolean;
+    /**
+     * Allow the reserved orphan namespace. Only the persistent-load path should
+     * set this, to reconstruct entries ensureId() reinserted.
+     *
+     * @internal
+     */
+    allowOrphan?: boolean;
 }
 
 export interface RegistryEvents<T> {
@@ -117,42 +127,92 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         this.key = key;
         this.synced = options.synced ?? false;
         this.#defaultId = options.defaultId;
-        if ((this.persistent = options.persistent ?? false)) this.#load();
+        this.persistent = options.persistent ?? false;
+        this.loaded = this.persistent ? this.#load() : Promise.resolve();
     }
     readonly persistent: boolean;
-    #load(): void {
+    /** Resolves when stored entries have loaded (immediately if not persistent). */
+    readonly loaded: Promise<void>;
+    #db: Promise<IDBDatabase> | undefined;
+    #loading = false;
+    async #store(access: "readwrite" | "readonly") {
+        this.#db ??= openDB("nova-registries", (db) => {
+            if (!db.objectStoreNames.contains(this.key))
+                db.createObjectStore(this.key);
+        });
+        return transact(await this.#db, [this.key], access)[0]!;
+    }
+    async #load(): Promise<void> {
         try {
-            const raw = localStorage.getItem(`nova:registry:${this.key}`);
-            if (!raw) return;
-            const entries = JSON.parse(raw) as Record<string, T>;
-            for (const id of Object.keys(entries))
-                this.register(id as Id, entries[id]!);
+            const store = await this.#store("readonly");
+            const pairs = await getAllKeysValues(store);
+            this.#loading = true;
+            try {
+                for (const { k, v } of pairs) {
+                    try {
+                        this.register(k as Id, unsloink(v) as T, {
+                            allowOrphan: true,
+                        });
+                    } catch {
+                        // skip the bad entry, keep loading the rest
+                    }
+                }
+            } finally {
+                this.#loading = false;
+            }
         } catch {
-            // corrupted/unavailable storage: start empty
+            // IndexedDB unavailable: start empty
         }
     }
-    #save(): void {
-        if (!this.persistent) return;
-        try {
-            const entries: Record<string, T> = {};
-            for (const entry of this.#entryList)
-                if (entry.id !== null) entries[entry.id] = entry.value;
-            localStorage.setItem(
-                `nova:registry:${this.key}`,
-                JSON.stringify(entries),
-            );
-        } catch {
-            // storage full/unavailable: persistence is best-effort
-        }
+    /**
+     * Persist current entries. Called automatically on
+     * register/remove/ensureId; call it yourself after mutating a value in
+     * place (e.g. toggling a mod record's `enabled`). Fire-and-forget; throws
+     * synchronously if a value cannot be sloinked.
+     */
+    save(): void {
+        if (!this.persistent || this.#loading) return;
+        const encoded: [string, unknown][] = [];
+        for (const entry of this.#entryList)
+            if (entry.id !== null)
+                encoded.push([entry.id, sloink(entry.value)]);
+        this.#store("readwrite")
+            .then(async (store) => {
+                for (const [id, value] of encoded)
+                    await put(store, value as any, id);
+            })
+            .catch(() => {
+                // storage unavailable: persistence is best-effort
+            });
     }
-
+    #deleteStored(id: Id): void {
+        if (!this.persistent || this.#loading) return;
+        this.#store("readwrite")
+            .then((store) => del(store, id))
+            .catch(() => {});
+    }
     /**
      * Register a value under an id and return a holder for it. Throws if the id
      * is already registered (remove it first; the old entry orphans and its
      * holders keep it).
      */
     register(id: Id, value: T, options: RegisterOptions = {}): Holder<T> {
-        validateId(id);
+        validateId(id, { allowOrphan: options.allowOrphan });
+        if (this.persistent) {
+            // Reject up front: one non-serializable value would otherwise
+            // silently poison every later save of the whole registry.
+            try {
+                sloink(value);
+            } catch (e) {
+                throw new NovaError(
+                    "nova.registry.not_serializable",
+                    [JSON.stringify(id), JSON.stringify(this.key)],
+                    undefined,
+                    [],
+                    { cause: e },
+                );
+            }
+        }
         if (this.#entries.has(id)) {
             throw new NovaError("nova.registry.duplicate", [
                 JSON.stringify(id),
@@ -168,7 +228,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
             this.#waitingHolders.delete(id);
         }
         this.emit("register", entry);
-        this.#save();
+        this.save();
         const holder = new Holder<T>(id);
         holder.bind(entry);
         return holder;
@@ -192,7 +252,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         this.#entryList = this.#entryList.filter((e) => e !== entry);
         entry.id = null;
         this.emit("remove", entry);
-        this.#save();
+        this.#deleteStored(entry.lastId);
         return true;
     }
 
@@ -228,7 +288,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
      * A holder for an id, bound immediately if the entry exists, or when it
      * registers later.
      */
-    holder(id: Id): Holder<T> {
+    getDeferred(id: Id): Holder<T> {
         const holder = new Holder<T>(id);
         const entry = this.#entries.get(id);
         if (entry) {
@@ -244,11 +304,11 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         return holder;
     }
 
-    keys(): IterableIterator<Id> {
+    keys() {
         return this.#entries.keys();
     }
 
-    entries(): IterableIterator<Entry<T>> {
+    entries() {
         return this.#entries.values();
     }
 
@@ -283,6 +343,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         this.#entries.set(id, entry);
         this.#entryList = [...this.#entryList, entry];
         this.emit("register", entry);
+        this.save();
         return id;
     }
 

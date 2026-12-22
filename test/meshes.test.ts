@@ -128,7 +128,7 @@ describe("shape meshes", () => {
 describe("SpriteMesh", () => {
     test("follows its sprite registration and repacks", () => {
         const sprites = new Registry<Sprite>("test:sprite" as never);
-        const mesh = new SpriteMesh(FORMAT, sprites.holder("test:bean"));
+        const mesh = new SpriteMesh(FORMAT, sprites.getDeferred("test:bean"));
         // Unregistered: draws nothing.
         expect(mesh.indices.length).toBe(0);
 

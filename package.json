@@ -36,10 +36,12 @@
         "@r47onfire/game-math": "github:r47onfire/game-math",
         "@r47onfire/lyra": "file:backolon/lyra",
         "lib0": "^0.2.121",
-        "typebox": "^1.4.11"
+        "sloink": "github:dragoncoder047/sloink",
+        "typebox": "^1.4.12"
     },
     "trustedDependencies": [
         "@r47onfire/game-math",
-        "@r47onfire/lyra"
+        "@r47onfire/lyra",
+        "sloink"
     ]
 }

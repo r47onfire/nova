@@ -17,6 +17,7 @@ declare module "@r47onfire/backolon" {
         "nova.registry.duplicate": [id: string, registry: string];
         "nova.registry.pinned": [id: string, registry: string];
         "nova.registry.no_entry": [id: string, registry: string];
+        "nova.registry.not_serializable": [id: string, registry: string];
         "nova.id.invalid": [id: string];
         "nova.id.reserved_namespace": [id: string, namespace: string];
         "nova.comp.abstract": [];
@@ -36,6 +37,8 @@ export const novaEnglish: NestedCatalog<
                 "{0} is already registered in {1}; remove it before re-registering",
             pinned: "cannot remove pinned entry {0} from {1}",
             no_entry: "no entry {0} in registry {1}",
+            not_serializable:
+                "value for {0} in persistent registry {1} is not JSON-serializable",
         },
         id: {
             invalid: 'invalid id {0}: expected "namespace:path"',

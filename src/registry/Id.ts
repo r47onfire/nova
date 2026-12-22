@@ -50,8 +50,19 @@ export function validateId(
     id: string,
     options: { allowOrphan?: boolean } = {},
 ): void {
-    const { 0: namespace } = parseId(id);
-    if (namespace === ORPHAN_NAMESPACE && !options.allowOrphan) {
-        throw new NovaError("nova.id.reserved_namespace", [JSON.stringify(id)]);
+    // ORPHAN_NAMESPACE is deliberately an invalid namespace that won't match so it must be checked
+    // manually to throw the specific error
+    if (id.startsWith(`${ORPHAN_NAMESPACE}:`)) {
+        if (!options.allowOrphan) {
+            throw new NovaError("nova.id.reserved_namespace", [
+                JSON.stringify(id),
+                JSON.stringify(ORPHAN_NAMESPACE),
+            ]);
+        }
+        if (!/^[a-z0-9_./-]+$/.test(id.slice(ORPHAN_NAMESPACE.length + 1))) {
+            throw new NovaError("nova.id.invalid", [JSON.stringify(id)]);
+        }
+        return;
     }
+    parseId(id);
 }
