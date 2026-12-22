@@ -123,7 +123,6 @@ export class Assets {
         );
         this.registry.remove(id);
         this.registry.register(id, asset as Asset);
-        this.screen.trackLoading(asset.promise.catch(() => {}));
         return asset.promise;
     }
 

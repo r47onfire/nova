@@ -1,7 +1,7 @@
 import { Holder } from "../../registry/Registry";
 import { StringMatrix } from "../../utils/types";
 import { RenderModifiers } from "../RenderModifiers";
-import { Sprite, spriteHeight, spriteWidth } from "../Sprite";
+import { Sprite } from "../Sprite";
 import { VertexFormat } from "../vertex";
 import { Mesh } from "./Mesh";
 
@@ -36,8 +36,8 @@ export class SpriteMesh<F extends StringMatrix> extends Mesh<F> {
         }
         const sprite = this.sprite.get();
         this.mod.tex = this.sprite.id;
-        const w = this.width || spriteWidth(sprite);
-        const h = this.height || spriteHeight(sprite);
+        const w = this.width || sprite.width;
+        const h = this.height || sprite.height;
         const u0 = this.flipX ? 1 : 0,
             u1 = this.flipX ? 0 : 1,
             v0 = this.flipY ? 1 : 0,

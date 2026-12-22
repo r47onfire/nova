@@ -101,8 +101,6 @@ export class Screen<
     readonly systems: Registry<System>;
     readonly root: GameObjRaw;
     #unloaders: (() => void)[] = [];
-    #pendingAssets = 0;
-    #loadedAssets = 0;
     #forceStarted = false;
 
     constructor(
@@ -115,7 +113,8 @@ export class Screen<
         this.scripting = options.scripting ?? new ScriptingVM();
         this.rr = options.rr ?? new RegistryRegistry(this.modId);
         this.assets =
-            options.assets ?? new Assets(GAME, GAME.gfx, this as Screen);
+            options.assets ??
+            new Assets(GAME, GAME.gfx, this as unknown as Screen);
         this.components = this.rr.getBuiltin<CompCtor>("component", {
             synced: true,
         });
@@ -133,20 +132,10 @@ export class Screen<
     }
 
     get loading(): boolean {
-        return !this.#forceStarted && this.#loadedAssets < this.#pendingAssets;
+        return !this.#forceStarted && this.assets.progress < 1;
     }
     get loadProgress(): number {
-        return this.#pendingAssets === 0
-            ? 1
-            : this.#loadedAssets / this.#pendingAssets;
-    }
-    async trackLoading<T>(promise: Promise<T>): Promise<T> {
-        this.#pendingAssets++;
-        try {
-            return await promise;
-        } finally {
-            this.#loadedAssets++;
-        }
+        return this.assets.progress;
     }
     /** Remove the loading screen and start without every asset loaded. */
     forceStart(): void {

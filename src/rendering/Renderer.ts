@@ -57,7 +57,7 @@ import {
     UniformEntry,
     UniformType,
 } from "./Shader";
-import { Font, Sprite, spriteHeight, SpriteID, spriteWidth } from "./Sprite";
+import { Font, Sprite, SpriteID } from "./Sprite";
 import { Stencil } from "./stencil";
 import { TexFilter, Texture, TexWrapMode } from "./Texture";
 
@@ -348,10 +348,10 @@ export class Renderer {
             TexFilter.NEAREST,
             TexWrapMode.CLAMP,
         );
-        this.#internalTextures[InternalTexture.SCREEN] = {
-            tex: fbTex,
-            quad: new Quad(0, 0, 1, 1),
-        };
+        this.#internalTextures[InternalTexture.SCREEN] = new Sprite(
+            fbTex,
+            new Quad(0, 0, 1, 1),
+        );
         this.#frameBuffer = new FrameBuffer(this, fbTex);
         this.#width = canvas.offsetWidth / scale;
         this.#height = canvas.offsetHeight / scale;
@@ -868,8 +868,8 @@ export class Renderer {
     drawSprite(opt: DrawSpriteOpt) {
         const sprite = this.sprites.get(opt.sprite);
         if (!sprite) return;
-        const w = opt.width ?? spriteWidth(sprite);
-        const h = opt.height ?? spriteHeight(sprite);
+        const w = opt.width ?? sprite.width;
+        const h = opt.height ?? sprite.height;
         const bbox = this.#bboxRect;
         bbox.pos.x = bbox.pos.y = 0;
         bbox.width = w;
