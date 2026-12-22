@@ -485,8 +485,16 @@ export class Renderer {
     #indexQueue: number[] = [];
     #chunkLengthsQueue: [vertices: number, indices: number][] = [];
     #chunkPool: [vertices: number, indices: number][] = [];
+    /** Pixel size of a sprite by id, if registered. */
+    spriteSize(id: SpriteID): { width: number; height: number } | undefined {
+        const region = this.sprites.get(id);
+        return region
+            ? { width: region.width, height: region.height }
+            : undefined;
+    }
+
     drawMesh(mesh: Mesh<any>) {
-        mesh.update();
+        mesh.update(this);
         const { vertices, indices, format, mod } = mesh;
         if (!(vertices.length && indices.length)) return;
         // If it's the same everything, just append to the current queue
@@ -513,7 +521,7 @@ export class Renderer {
                     const field = fields[i]!;
                     data.push(
                         vertex[field] ??
-                        (isNumber(fill) ? fill : (fill?.[i] ?? 0)),
+                            (isNumber(fill) ? fill : (fill?.[i] ?? 0)),
                     );
                 }
                 transform?.(data, mod, texQuad);
@@ -670,31 +678,31 @@ export class Renderer {
         Exclude<ShapeType, ShapeType.COMPOUND>,
         ShapeMesh<any, any>
     > = {
-            [ShapeType.CIRCLE]: new CircleMesh(
-                this.defaultVertexFormat,
-                this.#tempCircle,
-            ),
-            [ShapeType.ELLIPSE]: new EllipseMesh(
-                this.defaultVertexFormat,
-                this.#tempEllipse,
-            ),
-            [ShapeType.LINE]: new LineMesh(
-                this.defaultVertexFormat,
-                this.#tempLine,
-            ),
-            [ShapeType.POINT]: new PointMesh(
-                this.defaultVertexFormat,
-                new Point(new Vec2()),
-            ),
-            [ShapeType.POLYGON]: new PolygonMesh(
-                this.defaultVertexFormat,
-                this.#tempPolygon,
-            ),
-            [ShapeType.RECTANGLE]: new RectMesh(
-                this.defaultVertexFormat,
-                this.#tempRect,
-            ),
-        };
+        [ShapeType.CIRCLE]: new CircleMesh(
+            this.defaultVertexFormat,
+            this.#tempCircle,
+        ),
+        [ShapeType.ELLIPSE]: new EllipseMesh(
+            this.defaultVertexFormat,
+            this.#tempEllipse,
+        ),
+        [ShapeType.LINE]: new LineMesh(
+            this.defaultVertexFormat,
+            this.#tempLine,
+        ),
+        [ShapeType.POINT]: new PointMesh(
+            this.defaultVertexFormat,
+            new Point(new Vec2()),
+        ),
+        [ShapeType.POLYGON]: new PolygonMesh(
+            this.defaultVertexFormat,
+            this.#tempPolygon,
+        ),
+        [ShapeType.RECTANGLE]: new RectMesh(
+            this.defaultVertexFormat,
+            this.#tempRect,
+        ),
+    };
     #tempPolyline = new PolylineMesh<any>(this.defaultVertexFormat);
     #scratchMesh = new Mesh<any>(this.defaultVertexFormat, [], []);
     #bboxRect = new Rect(new Vec2(), 0, 0);
@@ -996,8 +1004,8 @@ export class Renderer {
             stencil === Stencil.SUBTRACT
                 ? NOTEQUAL
                 : stencil === Stencil.INTERSECT
-                    ? EQUAL
-                    : NEVER,
+                  ? EQUAL
+                  : NEVER,
             1,
             255,
         );
@@ -1045,7 +1053,6 @@ export class Renderer {
     }
 }
 
-
 /**
  * One packed image. The renderer owns packing: `tex`/`quad` are where it
  * currently lives in the atlas and change on repack -- game code should use the
@@ -1053,11 +1060,9 @@ export class Renderer {
  */
 class TexRegion {
     constructor(
-        /** @internal Atlas texture; renderer/packer only. */
         public tex: Texture,
-        /** @internal UV sub-rectangle in the atlas; renderer/packer only. */
-        public quad: Quad
-    ) { }
+        public quad: Quad,
+    ) {}
 
     get width(): number {
         return this.quad.w * this.tex.width;
@@ -1066,5 +1071,3 @@ class TexRegion {
         return this.quad.h * this.tex.height;
     }
 }
-
-export { type TexRegion };

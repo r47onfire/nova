@@ -1,10 +1,10 @@
 import { Color, Vec2 } from "@r47onfire/game-math";
 import { sqrt } from "lib0/math.js";
 import { StringMatrix } from "../../utils/types";
+import { DefaultVertex } from "../defaultVertexFormat";
+import { Renderer } from "../Renderer";
 import { RenderModifiers } from "../RenderModifiers";
 import { Vertex, VertexFormat } from "../vertex";
-
-import { DefaultVertex } from "../defaultVertexFormat";
 
 export class Mesh<F extends StringMatrix> {
     constructor(
@@ -20,7 +20,7 @@ export class Mesh<F extends StringMatrix> {
      * (polygon, sprite) stay current when their inputs mutate. Plain meshes do
      * nothing.
      */
-    update() {}
+    update(_renderer?: Renderer) {}
 
     // Geometry builders for subclasses. They append to vertices/indices,
     // reusing vertex objects already in the array, so a mesh that resets

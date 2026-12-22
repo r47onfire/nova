@@ -1,17 +1,16 @@
-import { Holder, Registry } from "../../registry/Registry";
 import { StringMatrix } from "../../utils/types";
 import { RenderModifiers } from "../RenderModifiers";
 import { SpriteID } from "../Sprite";
-import { TexRegion } from "../Renderer";
+import type { Renderer } from "../Renderer";
 import { VertexFormat } from "../vertex";
 import { Mesh } from "./Mesh";
 
 /**
  * A quad textured with one sprite from `game.sprites`, sized to the sprite's
- * pixel size unless `width`/`height` override it. Tied to the sprite by holder,
- * so it picks up the sprite when it registers and follows repacks;
- * {@link update} (called by the renderer on every draw) refreshes the size and
- * texture. Draws nothing while the sprite is unregistered.
+ * pixel size unless `width`/`height` override it. Tied to the sprite by id, the
+ * renderer resolves id -> texture+quad at draw time; {@link update} (called by
+ * the renderer on every draw) refreshes the size and texture. Draws nothing
+ * while the sprite is unregistered.
  */
 export class SpriteMesh<F extends StringMatrix> extends Mesh<F> {
     /** Drawn width in pixels; 0 means the sprite's own width. */
@@ -21,26 +20,21 @@ export class SpriteMesh<F extends StringMatrix> extends Mesh<F> {
     flipX = false;
     flipY = false;
 
-    #region: Holder<TexRegion>;
-
     constructor(
         format: VertexFormat<F>,
         /** Sprite to texture with, by id. */
         public sprite: SpriteID,
-        sprites: Registry<TexRegion>,
         mod: RenderModifiers = {},
     ) {
         super(format, [{}, {}, {}, {}] as never, [0, 1, 3, 1, 2, 3], mod);
-        this.#region = sprites.getDeferred(sprite);
-        this.update();
     }
 
-    override update() {
-        if (!this.#region.isBound()) {
+    override update(renderer?: Renderer) {
+        const sprite = renderer?.spriteSize(this.sprite);
+        if (!sprite) {
             this.indices.length = 0;
             return;
         }
-        const sprite = this.#region.get();
         this.mod.tex = this.sprite;
         const w = this.width || sprite.width;
         const h = this.height || sprite.height;
