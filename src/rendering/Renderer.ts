@@ -277,7 +277,7 @@ export class Renderer {
             },
         ),
     ] as const;
-    constructor(game: Nova<any, any, any>, options: RendererOptions) {
+    constructor(game: Nova, options: RendererOptions) {
         this.#game = game;
         this.sprites = game.rr.createBuiltin<Sprite>("sprite", {
             synced: true,

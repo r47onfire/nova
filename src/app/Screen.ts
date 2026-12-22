@@ -14,7 +14,7 @@ import { GameObjEvents } from "../ecs/entity/GameObjEvents";
 import { GameObj } from "../ecs/entity/GameObjType";
 import { System, SystemID } from "../ecs/systems/System";
 import type Nova from "../index";
-import { InputEvents } from "../input/InputManager";
+import { InputEvents, InputSchema } from "../input/InputManager";
 import { InputID } from "../input/types/bindingTypes";
 import { TimeControllerEvents } from "../loop/TimeController";
 import { Holder, Registry, RegistryRegistry } from "../registry";
@@ -61,9 +61,15 @@ export class ScriptingVM extends BackolonVM {
     }
 }
 
-export interface ScreenOptions {
+export interface ScreenOptions<
+    TButton extends InputID = InputID,
+    TStick extends InputID = InputID,
+    TPointer extends InputID = InputID,
+> {
     /** Namespace this screen registers under, e.g. "aelith", "beepbox". */
     modId?: string;
+    /** Input intent schema for this screen; applied while it is current. */
+    input?: InputSchema<TButton, TStick, TPointer>;
     /** Share a parent's scripting VM / registries instead of fresh ones. */
     scripting?: ScriptingVM;
     rr?: RegistryRegistry;
@@ -77,14 +83,20 @@ export interface ScreenOptions {
  * constructor if it needs special access. Screens stay alive while suspended
  * under others; only close() unloads.
  */
-export class Screen implements _hascomponents {
+export class Screen<
+    TButton extends InputID = InputID,
+    TStick extends InputID = InputID,
+    TPointer extends InputID = InputID,
+>
+    extends EventDispatcher<GlobalEvents<TButton, TStick, TPointer>>
+    implements _hascomponents
+{
     readonly modId: string;
     readonly scripting: ScriptingVM;
     readonly rr: RegistryRegistry;
     readonly components: Registry<CompCtor>;
     readonly systems: Registry<System>;
     readonly root: GameObjRaw;
-    readonly events = new EventDispatcher<GlobalEvents>();
     #unloaders: (() => void)[] = [];
     #pendingAssets = 0;
     #loadedAssets = 0;
@@ -92,9 +104,11 @@ export class Screen implements _hascomponents {
 
     constructor(
         readonly GAME: Nova,
-        options: ScreenOptions = {},
+        options: ScreenOptions<TButton, TStick, TPointer> = {},
     ) {
+        super();
         this.modId = options.modId ?? GAME.gameId;
+        this.inputSchema = options.input;
         this.scripting = options.scripting ?? new ScriptingVM();
         this.rr = options.rr ?? new RegistryRegistry(this.modId);
         this.components =
@@ -108,15 +122,7 @@ export class Screen implements _hascomponents {
         this.root = new GameObjRaw(GAME as any, null as any, 0, [], []);
     }
 
-    on(...args: any[]): any {
-        return (this.events as any).on(...args);
-    }
-    onF(...args: any[]): any {
-        return (this.events as any).onF(...args);
-    }
-    emit(name: string, arg?: any): void {
-        (this.events as any).emit(name, arg);
-    }
+    readonly inputSchema?: InputSchema<TButton, TStick, TPointer>;
 
     system(id: SystemID, implementation: System): Holder<System> {
         this.systems.remove(id);

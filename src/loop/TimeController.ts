@@ -36,7 +36,7 @@ export class TimeController {
     set fixedHz(x: number) {
         this.#fixedUpdateDT = 1 / x;
     }
-    constructor(nova: Nova<any, any, any>, options: TimeControllerOptions) {
+    constructor(nova: Nova, options: TimeControllerOptions) {
         this.#game = nova;
         this.maxFPS = options.maxFPS ?? Infinity;
         this.minFPS = options.minFPS ?? 4;

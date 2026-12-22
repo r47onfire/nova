@@ -19,7 +19,7 @@ export class GamepadSource extends HTMLEventInputSource {
     #gamepads: Record<number, WrappedGamepad> = {};
     #game: Nova;
     #options: GamepadOptions;
-    constructor(game: Nova<any, any, any>, options: GamepadOptions) {
+    constructor(game: Nova, options: GamepadOptions) {
         super(null as any);
         this.#game = game;
         this.#options = options;

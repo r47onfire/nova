@@ -60,7 +60,7 @@ export class GameObjRaw extends EventDispatcher<GameObjEvents, GameObjRaw> {
     readonly GAME: Nova;
     name: string | undefined;
     constructor(
-        game: Nova<any, any, any>,
+        game: Nova,
         parent: GameObj,
         id: number,
         comps: Comp[],

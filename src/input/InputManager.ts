@@ -20,6 +20,17 @@ import {
     VirtualDirectionalInput,
 } from "./types/bindingTypes";
 
+/** Declarative input intent schema: intent id -> physical bindings. */
+export interface InputSchema<
+    TButton extends InputID,
+    TStick extends InputID,
+    TPointer extends InputID,
+> {
+    buttons?: Record<TButton, ButtonCombo[]>;
+    sticks?: Record<TStick, (Input | VirtualDirectionalInput<TButton>)[]>;
+    pointers?: Record<TPointer, Input[]>;
+}
+
 export interface InputManagerOptions<
     TButton extends InputID,
     TStick extends InputID,
@@ -101,7 +112,7 @@ export class InputManager<
     #sources: InputSource[];
     lastInputSrc: InputSourceSemanticType | undefined;
     constructor(
-        game: Nova<any, any, any>,
+        game: Nova,
         options: InputManagerOptions<TButton, TStick, TPointer>,
         renderer: Renderer,
     ) {
@@ -190,6 +201,22 @@ export class InputManager<
     }
     getPosValue(pointer: TPointer) {
         return this.#directional.positions.get(pointer) ?? V2_ZERO;
+    }
+    /** Replace all bindings with a screen's schema (registries stay global). */
+    applySchema(schema: InputSchema<TButton, TStick, TPointer> = {}): void {
+        for (const id of [...this.buttons.keys()]) this.buttons.remove(id);
+        for (const id of [...this.sticks.keys()]) this.sticks.remove(id);
+        for (const id of [...this.pointers.keys()]) this.pointers.remove(id);
+        const { buttons, sticks, pointers } = schema;
+        if (buttons)
+            for (const k of keys(buttons) as TButton[])
+                this.bindBtn(k, buttons[k]);
+        if (sticks)
+            for (const k of keys(sticks) as TStick[])
+                this.bindDir(k, sticks[k]);
+        if (pointers)
+            for (const k of keys(pointers) as TPointer[])
+                this.bindPos(k, pointers[k]);
     }
     update(dt: number, width: number, height: number) {
         this.#buttonDetector.reset();

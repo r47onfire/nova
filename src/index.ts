@@ -1,41 +1,23 @@
 import { Color, COLOR_BLUE, Vec2 } from "@r47onfire/game-math";
 import { last } from "lib0/array";
 import { Screen } from "./app/Screen";
-import { GameObjEvents } from "./ecs/entity/GameObjEvents";
-import { GameObj } from "./ecs/entity/GameObjType";
 import {
     GameObjVersionManager,
     TRANSFORM_VERSION_MANAGER_SYMBOL,
 } from "./ecs/entity/VersionManager";
 import { System, type SystemID } from "./ecs/systems/System";
-import {
-    InputEvents,
-    InputManager,
-    InputManagerOptions,
-} from "./input/InputManager";
+import { InputManager, InputManagerOptions } from "./input/InputManager";
 import { InputID } from "./input/types/bindingTypes";
-import {
-    TimeController,
-    TimeControllerEvents,
-    TimeControllerOptions,
-} from "./loop/TimeController";
+import { TimeController, TimeControllerOptions } from "./loop/TimeController";
 import { Holder, RegistryRegistry } from "./registry";
-import {
-    Renderer,
-    RendererEvents,
-    RendererOptions,
-} from "./rendering/Renderer";
+import { Renderer, RendererOptions } from "./rendering/Renderer";
 export * from "@r47onfire/game-math";
 export * from "./app";
 
-export interface NovaOptions<
-    TButton extends InputID,
-    TStick extends InputID,
-    TPointer extends InputID,
->
+export interface NovaOptions
     extends
         RendererOptions,
-        InputManagerOptions<TButton, TStick, TPointer>,
+        InputManagerOptions<InputID, InputID, InputID>,
         TimeControllerOptions {
     /**
      * Namespace for this game's built-in registries (the registry of registries
@@ -45,23 +27,19 @@ export interface NovaOptions<
     gameId?: string;
 }
 
-export default class Nova<
-    TButton extends InputID = InputID,
-    TStick extends InputID = InputID,
-    TPointer extends InputID = InputID,
-> {
+export default class Nova {
     readonly gfx: Renderer;
     readonly gameId: string;
     #timeController: TimeController;
-    input: InputManager<TButton, TStick, TPointer>;
+    input: InputManager<InputID, InputID, InputID>;
     [TRANSFORM_VERSION_MANAGER_SYMBOL] = new GameObjVersionManager();
     /** Nova-level registries (sprites, fonts, input bindings). */
     readonly rr: RegistryRegistry;
     /**
      * Screen stack; screens[0] is the dummy root screen, never popped. Pushing
      * a screen is opening a sub-application; suspended screens stay alive. Nova
-     * is little more than this stack plus the renderer/input; everything else is
-     * handled by Screen and any subclasses.
+     * is little more than this stack plus the renderer/input; everything else
+     * is handled by Screen and any subclasses.
      */
     readonly #screens: Screen[] = [];
     #resolvers: ((value: any) => void)[] = [];
@@ -84,7 +62,7 @@ export default class Nova<
     emit(name: any, arg?: any): void {
         this.screen?.emit(name, arg);
     }
-    constructor(options: NovaOptions<TButton, TStick, TPointer>) {
+    constructor(options: NovaOptions) {
         this.gameId = options.gameId ?? "nova";
         this.rr = new RegistryRegistry(this.gameId);
         this.input = new InputManager(
@@ -117,6 +95,7 @@ export default class Nova<
             throw new Error("Screen is already on the stack");
         this.screen.onExit?.();
         this.#screens.push(screen);
+        this.input.applySchema(screen.inputSchema);
         screen.onEnter?.();
         return new Promise<T>((resolve) => this.#resolvers.push(resolve));
     }
@@ -129,6 +108,7 @@ export default class Nova<
         if (this.#screens.length <= 1) return this.screen;
         this.#screens.pop()!.close();
         this.#resolvers.pop()?.(value);
+        this.input.applySchema(this.screen.inputSchema);
         this.screen.onEnter?.();
         return this.screen;
     }
