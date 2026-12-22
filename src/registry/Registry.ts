@@ -70,6 +70,12 @@ export interface RegistryOptions {
     /** Whether this registry syncs to multiplayer guests. */
     synced?: boolean;
     /**
+     * Persist entries to localStorage under the registry key: loaded on
+     * creation, saved on every register/remove. Values must be
+     * JSON-serializable -- keep them small (config values, mod metadata).
+     */
+    persistent?: boolean;
+    /**
      * Id of a fallback entry returned by get() for unknown ids (Minecraft's
      * defaulted registries, e.g. air).
      */
@@ -111,6 +117,33 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         this.key = key;
         this.synced = options.synced ?? false;
         this.#defaultId = options.defaultId;
+        if ((this.persistent = options.persistent ?? false)) this.#load();
+    }
+    readonly persistent: boolean;
+    #load(): void {
+        try {
+            const raw = localStorage.getItem(`nova:registry:${this.key}`);
+            if (!raw) return;
+            const entries = JSON.parse(raw) as Record<string, T>;
+            for (const id of Object.keys(entries))
+                this.register(id as Id, entries[id]!);
+        } catch {
+            // corrupted/unavailable storage: start empty
+        }
+    }
+    #save(): void {
+        if (!this.persistent) return;
+        try {
+            const entries: Record<string, T> = {};
+            for (const entry of this.#entryList)
+                if (entry.id !== null) entries[entry.id] = entry.value;
+            localStorage.setItem(
+                `nova:registry:${this.key}`,
+                JSON.stringify(entries),
+            );
+        } catch {
+            // storage full/unavailable: persistence is best-effort
+        }
     }
 
     /**
@@ -135,6 +168,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
             this.#waitingHolders.delete(id);
         }
         this.emit("register", entry);
+        this.#save();
         const holder = new Holder<T>(id);
         holder.bind(entry);
         return holder;
@@ -158,6 +192,7 @@ export class Registry<T> extends EventDispatcher<RegistryEvents<T>> {
         this.#entryList = this.#entryList.filter((e) => e !== entry);
         entry.id = null;
         this.emit("remove", entry);
+        this.#save();
         return true;
     }
 
