@@ -1,10 +1,11 @@
 import { Color } from "@r47onfire/game-math";
-import { BlendMode, Uniforms } from "./Shader";
 import { InternalTexture } from "./Renderer";
+import { BlendMode, Uniforms } from "./Shader";
+import { SpriteID } from "./Sprite";
 
 export interface RenderModifiers {
     /** Sprite id in `game.sprites` to texture with. */
-    tex?: string | InternalTexture;
+    tex?: SpriteID | InternalTexture;
     /** Default is WHITE */
     color?: Color;
     /** Default is 1 */

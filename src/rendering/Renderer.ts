@@ -485,12 +485,16 @@ export class Renderer {
     #indexQueue: number[] = [];
     #chunkLengthsQueue: [vertices: number, indices: number][] = [];
     #chunkPool: [vertices: number, indices: number][] = [];
-    /** Pixel size of a sprite by id, if registered. */
-    spriteSize(id: SpriteID): { width: number; height: number } | undefined {
+    /**
+     * Pixel size of a sprite by id, written into `out` (no allocation, this
+     * runs per sprite mesh per draw). Returns false if unregistered.
+     */
+    spriteSize(id: SpriteID, out: { w: number; h: number }): boolean {
         const region = this.sprites.get(id);
-        return region
-            ? { width: region.width, height: region.height }
-            : undefined;
+        if (!region) return false;
+        out.w = region.w;
+        out.h = region.h;
+        return true;
     }
 
     drawMesh(mesh: Mesh<any>) {
@@ -881,8 +885,8 @@ export class Renderer {
     drawSprite(opt: DrawSpriteOpt) {
         const sprite = this.sprites.get(opt.sprite);
         if (!sprite) return;
-        const w = opt.width ?? sprite.width;
-        const h = opt.height ?? sprite.height;
+        const w = opt.width ?? sprite.w;
+        const h = opt.height ?? sprite.h;
         const bbox = this.#bboxRect;
         bbox.pos.x = bbox.pos.y = 0;
         bbox.width = w;
@@ -1064,10 +1068,10 @@ class TexRegion {
         public quad: Quad,
     ) {}
 
-    get width(): number {
-        return this.quad.w * this.tex.width;
+    get w(): number {
+        return this.quad.w * this.tex.w;
     }
-    get height(): number {
-        return this.quad.h * this.tex.height;
+    get h(): number {
+        return this.quad.h * this.tex.h;
     }
 }

@@ -5,7 +5,6 @@ import {
     Line,
     Point,
     Polygon,
-    Quad,
     Rect,
     Vec2,
 } from "@r47onfire/game-math";
@@ -126,22 +125,31 @@ describe("shape meshes", () => {
 
 describe("SpriteMesh", () => {
     test("sizes from the sprite id via the renderer", () => {
-        const mesh = new SpriteMesh(FORMAT, "test:bean" as never);
-        let size: { width: number; height: number } | undefined;
-        const renderer = { spriteSize: () => size } as never;
+        const mesh = new SpriteMesh(FORMAT, "test:bean");
+        let size: { w: number; h: number } | undefined;
+        const renderer = {
+            spriteSize: (_id: never, out: { w: number; h: number }) => {
+                if (!size) return false;
+                out.w = size.w;
+                out.h = size.h;
+                return true;
+            },
+        } as never;
 
-        // Unregistered: draws nothing.
+        // Fresh mesh and unregistered sprite both draw nothing.
+        expect(mesh.indices.length).toBe(0);
         mesh.update(renderer);
         expect(mesh.indices.length).toBe(0);
+        expect(mesh.mod.tex).toBeUndefined();
 
-        size = { width: 64, height: 64 };
+        size = { w: 64, h: 64 };
         mesh.update(renderer);
         expect(mesh.mod.tex).toBe("test:bean");
         expect(mesh.indices).toEqual([0, 1, 3, 1, 2, 3]);
         expect(mesh.vertices[2]).toMatchObject({ x: 64, y: 64, u: 1, v: 1 });
 
         // Repack: same id, new size.
-        size = { width: 128, height: 128 };
+        size = { w: 128, h: 128 };
         mesh.update(renderer);
         expect(mesh.vertices[2]).toMatchObject({ x: 128, y: 128 });
 
@@ -152,6 +160,12 @@ describe("SpriteMesh", () => {
         mesh.update(renderer);
         expect(mesh.vertices[0]).toMatchObject({ x: 0, y: 0, u: 1, v: 0 });
         expect(mesh.vertices[2]).toMatchObject({ x: 10, y: 20, u: 0, v: 1 });
+
+        // Unregistering clears the texture as well as the indices.
+        size = undefined;
+        mesh.update(renderer);
+        expect(mesh.indices.length).toBe(0);
+        expect(mesh.mod.tex).toBeUndefined();
     });
 });
 

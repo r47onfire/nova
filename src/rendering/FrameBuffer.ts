@@ -32,12 +32,7 @@ export class FrameBuffer {
             TEXTURE_2D,
             DEPTH_STENCIL_ATTACHMENT,
         } = gl;
-        gl.renderbufferStorage(
-            RENDERBUFFER,
-            DEPTH_STENCIL,
-            tex.width,
-            tex.height,
-        );
+        gl.renderbufferStorage(RENDERBUFFER, DEPTH_STENCIL, tex.w, tex.h);
         gl.framebufferTexture2D(
             FRAMEBUFFER,
             COLOR_ATTACHMENT0,
@@ -54,34 +49,27 @@ export class FrameBuffer {
         this.unbind();
     }
 
-    get width() {
-        return this.#tex.width;
+    get w() {
+        return this.#tex.w;
     }
 
-    get height() {
-        return this.#tex.height;
+    get h() {
+        return this.#tex.h;
     }
 
     toImageData() {
         const gl = this.#renderer.gl;
-        const data = new Uint8ClampedArray(this.width * this.height * 4);
+        const { RGBA, UNSIGNED_BYTE } = gl;
+        const data = new Uint8ClampedArray(this.w * this.h * 4);
         this.bind();
-        gl.readPixels(
-            0,
-            0,
-            this.width,
-            this.height,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            data,
-        );
+        gl.readPixels(0, 0, this.w, this.h, RGBA, UNSIGNED_BYTE, data);
         this.unbind();
         // flip vertically, because webgl is weird
-        const bytesPerRow = this.width * 4;
+        const bytesPerRow = this.w * 4;
         const temp = new Uint8Array(bytesPerRow);
-        for (let y = 0; y < ((this.height / 2) | 0); y++) {
+        for (let y = 0; y < ((this.h / 2) | 0); y++) {
             const topOffset = y * bytesPerRow;
-            const bottomOffset = (this.height - y - 1) * bytesPerRow;
+            const bottomOffset = (this.h - y - 1) * bytesPerRow;
             temp.set(data.subarray(topOffset, topOffset + bytesPerRow));
             data.copyWithin(
                 topOffset,
@@ -90,14 +78,14 @@ export class FrameBuffer {
             );
             data.set(temp, bottomOffset);
         }
-        return new ImageData(data, this.width, this.height);
+        return new ImageData(data, this.w, this.h);
     }
 
     toDataURL() {
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d");
-        canvas.width = this.width;
-        canvas.height = this.height;
+        canvas.width = this.w;
+        canvas.height = this.h;
 
         if (!ctx) throw new Error("couldn't get canvas context");
 
@@ -122,8 +110,8 @@ export class FrameBuffer {
         this.#renderer.push(StackKind.VIEWPORT, {
             x: 0,
             y: 0,
-            w: this.width,
-            h: this.height,
+            w: this.w,
+            h: this.h,
         });
     }
 

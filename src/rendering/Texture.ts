@@ -14,8 +14,8 @@ export class Texture {
     #renderer: Renderer;
     src: ImageSource | null = null;
     glTex: WebGLTexture;
-    readonly width: number;
-    readonly height: number;
+    readonly w: number;
+    readonly h: number;
 
     constructor(
         renderer: Renderer,
@@ -36,8 +36,8 @@ export class Texture {
         this.glTex = tex;
         renderer.addCleanup(() => this.free());
 
-        this.width = w;
-        this.height = h;
+        this.w = w;
+        this.h = h;
 
         const {
             LINEAR,
