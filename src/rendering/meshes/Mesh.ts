@@ -1,4 +1,4 @@
-import { Color, Vec2 } from "@r47onfire/game-math";
+import { Color, cos, sin, Vec2 } from "@r47onfire/game-math";
 import { sqrt } from "lib0/math.js";
 import { StringMatrix } from "../../utils/types";
 import { DefaultVertex } from "../defaultVertexFormat";
@@ -107,8 +107,8 @@ export class Mesh<F extends StringMatrix> {
                 for (let j = 0; j <= segments; j++) {
                     const angle = (j / segments) * Math.PI * 2;
                     this.pv(
-                        b.x + Math.cos(angle) * half,
-                        b.y + Math.sin(angle) * half,
+                        b.x + cos(angle) * half,
+                        b.y + sin(angle) * half,
                         color,
                     );
                     if (j > 0)

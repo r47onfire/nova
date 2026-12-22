@@ -18,6 +18,7 @@ export * from "./app";
 export * from "./config/ConfigOption";
 export * from "./config/ModRecord";
 export * from "./assets/Assets";
+export * from "./rendering/VectorFont";
 
 export interface NovaOptions
     extends RendererOptions, InputManagerOptions, TimeControllerOptions {
@@ -183,17 +184,6 @@ export default class Nova {
                 )
                     list[i]!.value.beforeDraw(r);
                 // TODO: transform root, draw root
-                r.drawRect({
-                    pos: new Vec2(100, 100),
-                    width: 100,
-                    height: 100,
-                    color: new Color(255, 0, 0),
-                });
-                r.drawCircle({
-                    pos: new Vec2(350, 150),
-                    radius: 50,
-                    color: new Color(0, 255, 0),
-                });
                 for (
                     let i = 0, list = this.screen.systems.getList();
                     i < list.length;

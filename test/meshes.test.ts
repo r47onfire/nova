@@ -176,3 +176,23 @@ describe("font glyph sprites", () => {
         expect(parseId(id)).toEqual(["aelith", "main/65"]);
     });
 });
+
+describe("debug vector text", () => {
+    test("every printable ASCII character draws strokes", async () => {
+        const { drawDebugText, debugTextWidth } =
+            await import("../src/rendering/VectorFont");
+        let calls = 0;
+        const renderer = {
+            drawLines: (opt: { pts: unknown[] }) => {
+                calls++;
+                expect(opt.pts.length).toBeGreaterThanOrEqual(2);
+            },
+        } as never;
+        for (let code = 33; code < 127; code++) {
+            calls = 0;
+            drawDebugText(renderer, { text: String.fromCharCode(code) });
+            expect(calls).toBeGreaterThan(0);
+        }
+        expect(debugTextWidth("hello", 12)).toBe(50);
+    });
+});
