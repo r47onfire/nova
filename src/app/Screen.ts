@@ -122,7 +122,15 @@ export class Screen<
         this.root = new GameObjRaw(GAME as any, null as any, 0, [], []);
     }
 
-    readonly inputSchema?: InputSchema<TButton, TStick, TPointer>;
+    inputSchema?: InputSchema<TButton, TStick, TPointer>;
+    /**
+     * Set/replace the input schema, e.g. once game data has loaded. Applies
+     * immediately if this screen is current.
+     */
+    setInputSchema(schema: InputSchema<TButton, TStick, TPointer>): void {
+        this.inputSchema = schema;
+        if (this.GAME.screen === this) this.GAME.input.applySchema(schema);
+    }
 
     system(id: SystemID, implementation: System): Holder<System> {
         this.systems.remove(id);

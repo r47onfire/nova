@@ -2,6 +2,7 @@ import { V2_ZERO, Vec2 } from "@r47onfire/game-math";
 import { keys } from "lib0/object";
 import Nova from "..";
 import { Registry } from "../registry/Registry";
+import { validateId } from "../registry/Id";
 import { Renderer } from "../rendering/Renderer";
 import { ButtonDetector } from "./ButtonDetector";
 import { DirectionalInputMerger } from "./DirectionalInputMerger";
@@ -31,16 +32,8 @@ export interface InputSchema<
     pointers?: Record<TPointer, Input[]>;
 }
 
-export interface InputManagerOptions<
-    TButton extends InputID,
-    TStick extends InputID,
-    TPointer extends InputID,
->
-    extends TouchSourceOptions, GamepadOptions {
-    buttons?: Record<TButton, ButtonCombo[]>;
-    sticks?: Record<TStick, (Input | VirtualDirectionalInput<TButton>)[]>;
-    pointers?: Record<TPointer, Input[]>;
-}
+export interface InputManagerOptions
+    extends TouchSourceOptions, GamepadOptions {}
 
 export interface InputEvents<
     TButton extends InputID,
@@ -111,11 +104,7 @@ export class InputManager<
     /** Key is keyboard, mouse, gamepad, touch, etc */
     #sources: InputSource[];
     lastInputSrc: InputSourceSemanticType | undefined;
-    constructor(
-        game: Nova,
-        options: InputManagerOptions<TButton, TStick, TPointer>,
-        renderer: Renderer,
-    ) {
+    constructor(game: Nova, options: InputManagerOptions, renderer: Renderer) {
         this.buttons = (this.#game = game).rr.createBuiltin("input/button");
         this.sticks = game.rr.createBuiltin("input/stick");
         this.pointers = game.rr.createBuiltin("input/pointer");
@@ -137,26 +126,6 @@ export class InputManager<
         this.pointers.on("remove", (e) =>
             this.#directional.bindPos(e.lastId as TPointer, []),
         );
-        let i: number;
-        const { buttons, sticks, pointers } = options;
-        if (buttons) {
-            const buttonNames = keys(buttons) as TButton[];
-            for (i = 0; i < buttonNames.length; i++) {
-                this.bindBtn(buttonNames[i]!, buttons[buttonNames[i]!]);
-            }
-        }
-        if (sticks) {
-            const stickNames = keys(sticks) as TStick[];
-            for (i = 0; i < stickNames.length; i++) {
-                this.bindDir(stickNames[i]!, sticks[stickNames[i]!]);
-            }
-        }
-        if (pointers) {
-            const pointerNames = keys(pointers) as TPointer[];
-            for (i = 0; i < pointerNames.length; i++) {
-                this.bindPos(pointerNames[i]!, pointers[pointerNames[i]!]);
-            }
-        }
         this.#sources = [
             new MouseMoveSource(renderer),
             new MouseButtonSource(renderer),
@@ -204,18 +173,27 @@ export class InputManager<
     }
     /** Replace all bindings with a screen's schema (registries stay global). */
     applySchema(schema: InputSchema<TButton, TStick, TPointer> = {}): void {
-        for (const id of [...this.buttons.keys()]) this.buttons.remove(id);
-        for (const id of [...this.sticks.keys()]) this.sticks.remove(id);
-        for (const id of [...this.pointers.keys()]) this.pointers.remove(id);
-        const { buttons, sticks, pointers } = schema;
-        if (buttons)
-            for (const k of keys(buttons) as TButton[])
+        const { buttons = {}, sticks = {}, pointers = {} } = schema;
+        // Validate everything before mutating anything.
+        for (const k of keys(buttons)) validateId(k as any);
+        for (const k of keys(sticks)) validateId(k as any);
+        for (const k of keys(pointers)) validateId(k as any);
+        // Diff: only remove absent ids, only bind changed arrays, so
+        // Holders and pointer positions survive identical schemas.
+        for (const id of [...this.buttons.keys()])
+            if (!(id in buttons)) this.buttons.remove(id);
+        for (const id of [...this.sticks.keys()])
+            if (!(id in sticks)) this.sticks.remove(id);
+        for (const id of [...this.pointers.keys()])
+            if (!(id in pointers)) this.pointers.remove(id);
+        for (const k of keys(buttons) as TButton[])
+            if (this.buttons.get(k as any) !== buttons[k])
                 this.bindBtn(k, buttons[k]);
-        if (sticks)
-            for (const k of keys(sticks) as TStick[])
+        for (const k of keys(sticks) as TStick[])
+            if (this.sticks.get(k as any) !== sticks[k])
                 this.bindDir(k, sticks[k]);
-        if (pointers)
-            for (const k of keys(pointers) as TPointer[])
+        for (const k of keys(pointers) as TPointer[])
+            if (this.pointers.get(k as any) !== pointers[k])
                 this.bindPos(k, pointers[k]);
     }
     update(dt: number, width: number, height: number) {

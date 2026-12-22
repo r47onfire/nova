@@ -15,10 +15,7 @@ export * from "@r47onfire/game-math";
 export * from "./app";
 
 export interface NovaOptions
-    extends
-        RendererOptions,
-        InputManagerOptions<InputID, InputID, InputID>,
-        TimeControllerOptions {
+    extends RendererOptions, InputManagerOptions, TimeControllerOptions {
     /**
      * Namespace for this game's built-in registries (the registry of registries
      * is `${gameId}:root`, the component registry is `${gameId}:component`,
@@ -93,11 +90,13 @@ export default class Nova {
     pushScreen<T = void>(screen: Screen): Promise<T> {
         if (this.#screens.includes(screen))
             throw new Error("Screen is already on the stack");
+        this.input.applySchema(screen.inputSchema); // throws before push
         this.screen.onExit?.();
         this.#screens.push(screen);
-        this.input.applySchema(screen.inputSchema);
+        const { promise, resolve } = Promise.withResolvers<T>();
+        this.#resolvers.push(resolve);
         screen.onEnter?.();
-        return new Promise<T>((resolve) => this.#resolvers.push(resolve));
+        return promise;
     }
     /**
      * Close (unload) the current screen, resume the previous (still alive), and
@@ -106,10 +105,15 @@ export default class Nova {
      */
     popScreen(value?: any): Screen {
         if (this.#screens.length <= 1) return this.screen;
-        this.#screens.pop()!.close();
-        this.#resolvers.pop()?.(value);
-        this.input.applySchema(this.screen.inputSchema);
-        this.screen.onEnter?.();
+        const popped = this.#screens.pop()!;
+        const resolve = this.#resolvers.pop();
+        try {
+            popped.close();
+        } finally {
+            resolve?.(value);
+            this.input.applySchema(this.screen.inputSchema);
+            this.screen.onEnter?.();
+        }
         return this.screen;
     }
     quit() {
