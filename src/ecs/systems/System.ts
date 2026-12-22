@@ -1,5 +1,5 @@
 import { EventSubscriptionController } from "@r47onfire/game-math";
-import Nova from "../..";
+import type { App } from "../../app/App";
 import { Renderer } from "../../rendering/Renderer";
 import { CompID } from "../components/Comp";
 import type { Id } from "../../registry/Id";
@@ -9,7 +9,7 @@ import { GameObj } from "../entity/GameObjType";
 export type SystemID = Id<"nova:system">;
 
 export abstract class System {
-    abstract init(game: Nova): void;
+    abstract init(app: App): void;
     abstract destroy(): void;
     beforeUpdate(dt: number) {}
     afterUpdate(dt: number) {}
@@ -26,12 +26,12 @@ export abstract class ComponentSystem<T> extends System {
         super();
         this.#compID = component;
     }
-    init(game: Nova) {
+    init(app: App) {
         this.#eventHandlers.push(
-            game.onF("use", this.#compID, (obj) => this.add(obj as GameObj<T>)),
+            app.onF("use", this.#compID, (obj) => this.add(obj as GameObj<T>)),
         );
         this.#eventHandlers.push(
-            game.onF("unuse", this.#compID, (obj) =>
+            app.onF("unuse", this.#compID, (obj) =>
                 this.remove(obj as GameObj<T>),
             ),
         );
