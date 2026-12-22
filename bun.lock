@@ -9,7 +9,7 @@
         "@r47onfire/game-math": "github:r47onfire/game-math",
         "@r47onfire/lyra": "file:backolon/lyra",
         "lib0": "^0.2.121",
-        "typebox": "^1.4.10",
+        "typebox": "^1.4.11",
       },
       "devDependencies": {
         "@types/bun": "^1.5.0",
@@ -100,7 +100,7 @@
 
     "@r47onfire/backolon": ["@r47onfire/backolon@file:backolon", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math", "@r47onfire/lyra": "file:lyra", "@r47onfire/nebula": "file:nebula", "lib0": "^0.2.121", "sloink": "github:dragoncoder047/sloink" }, "devDependencies": { "@gitlab-org/jsfuzz": "gitlab:gitlab-org/security-products/analyzers/fuzzers/jsfuzz", "@jupyterlab/nbformat": "^4.7.0", "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.5.0", "@types/istanbul-lib-instrument": "^1.7.8", "@types/node": "^26.6.12", "@types/prismjs": "^1.26.6", "@webcoder49/code-input": "^2.10.1", "dompurify": "^3.5.2", "istanbul-lib-instrument": "^6.0.3", "linkedom": "^0.18.15", "marked": "^18.4.2", "marked-alert": "^2.1.2", "marked-footnote": "^1.4.0", "marked-gfm-heading-id": "^4.1.5", "marked-highlight": "^2.2.4", "nodemon": "^3.1.14", "prismjs": "^1.30.0", "typedoc": "^0.28.20", "vanilla": "github:dragoncoder047/vanilla" }, "peerDependencies": { "fflate": "^0.8.4" }, "hasInstallScript": true }],
 
-    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#c12e8b3", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-c12e8b3", "sha512-6zunSGENVhGdrT6XDCsChovJwte61UK0LNUV/ltAHKLYUA51yySnZx5q6JoGporV96DivybPfbVu3TO/v6gZkA=="],
+    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#0cad458", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-0cad458", "sha512-ffGuBlIBoWUK+T5shiwbO+NZ/F+7BNQwzoyedhaP1LiY3gDjnreu8kbecMzdoIGSka8/idZInC74oQB+V45ljQ=="],
 
     "@r47onfire/lyra": ["@r47onfire/lyra@file:backolon/lyra", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math" }, "devDependencies": { "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.5.0", "typedoc": "^0.28.20" }, "hasInstallScript": true }],
 
@@ -204,7 +204,7 @@
 
     "domutils": ["domutils@4.1.2", "", { "dependencies": { "dom-serializer": "^3.2.0", "domelementtype": "^3.0.0", "domhandler": "^6.0.0" } }, "sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg=="],
 
-    "electron-to-chromium": ["electron-to-chromium@1.5.513", "", {}, "sha512-JVZ/CPo464h3W7kSoNzxEa4ddkBcHN+7g7Fb0TggXL/pWBDrAVqs01AH3eYrvUIsRxARl05Y2C42QYVVqFgYvA=="],
+    "electron-to-chromium": ["electron-to-chromium@1.5.514", "", {}, "sha512-RXFaN3odEsS5dAlmZ2k3HJ506RnVpTNBDobgViNgEQ5oz2OFAgOvB1DNgbdz/uff65MD5ngGKF8s3m3anj9uSw=="],
 
     "emoji-regex": ["emoji-regex@7.0.3", "", {}, "sha512-CwBLREIQ7LvYFB0WyRvwhq5N5qPhc6PMjD6bYggFlI5YyDgl+0vxq5VHbMOFqLg7hfWzmu8T5Z1QofhmTIhItA=="],
 
@@ -352,7 +352,7 @@
 
     "touch": ["touch@3.1.1", "", { "bin": { "nodetouch": "bin/nodetouch.js" } }, "sha512-r0eojU4bI8MnHr8c5bNo7lJDdI2qXlWWJk6a9EAFG7vbhTjElYhBVS3/miuE0uOuoLdb8Mc/rVfsmm6eo5o9GA=="],
 
-    "typebox": ["typebox@1.4.10", "", {}, "sha512-J4vXsQP+0BgbTD/VXngh2nNvCYDoOUmxX86q3f3CMXDns2O5P5HNezEspzwH3pBztHDy6rFQb6X6FqoXsZocqA=="],
+    "typebox": ["typebox@1.4.11", "", {}, "sha512-CWtbC/RHc/4B7Mboz+8pBLAfCkbFTrSB19+TvWOxPgmHjdPBu8LdyetsXqKYCsvqCry2FuoeDyKFbrxwOUzk5Q=="],
 
     "typedoc": ["typedoc@0.28.20", "", { "dependencies": { "@gerrit0/mini-shiki": "^3.23.0", "lunr": "^2.3.9", "markdown-it": "^14.3.0", "minimatch": "^10.2.5", "yaml": "^2.9.0" }, "peerDependencies": { "typescript": "5.0.x || 5.1.x || 5.2.x || 5.3.x || 5.4.x || 5.5.x || 5.6.x || 5.7.x || 5.8.x || 5.9.x || 6.0.x" }, "bin": { "typedoc": "bin/typedoc" } }, "sha512-uSKqkh8Cr48vllnEy+jdaAgOeR6Y+QCBW7usgUsKj7gJEfR7stw9U/fE49LBnj2tPRKPY0c0EBJSWe9Appmplg=="],
 

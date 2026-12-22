@@ -1,12 +1,6 @@
-import {
-    Color,
-    COLOR_BLUE,
-    EventDispatcher,
-    Vec2
-} from "@r47onfire/game-math";
+import { Color, COLOR_BLUE, Vec2 } from "@r47onfire/game-math";
 import { last } from "lib0/array";
-import { App } from "./app/App";
-import type { _hascomponents } from "./ecs/components/Comp";
+import { Screen } from "./app/Screen";
 import { GameObjEvents } from "./ecs/entity/GameObjEvents";
 import { GameObj } from "./ecs/entity/GameObjType";
 import {
@@ -25,7 +19,7 @@ import {
     TimeControllerEvents,
     TimeControllerOptions,
 } from "./loop/TimeController";
-import { Holder } from "./registry";
+import { Holder, RegistryRegistry } from "./registry";
 import {
     Renderer,
     RendererEvents,
@@ -51,116 +45,95 @@ export interface NovaOptions<
     gameId?: string;
 }
 
-export interface GlobalEvents<
-    TButton extends InputID,
-    TStick extends InputID,
-    TPointer extends InputID,
->
-    extends
-        RendererEvents,
-        TimeControllerEvents,
-        WithObject<GameObjEvents>,
-        InputEvents<TButton, TStick, TPointer> {
-    loaded: void;
-    loaderror: [resourceID: string, failure: any];
-    loadprogress: [loaded: number, toLoad: number];
-    error: Error;
-    sceneLeave: string;
-    sceneEnter: string;
-    beforeupdate: number;
-    afterupdate: number;
-    beforedraw: Renderer;
-    afterdraw: Renderer;
-    beforefixedtick: number;
-    afterfixedtick: number;
-}
-
-type WithObject<T> = { [K in keyof T]: [T[K], GameObj] };
-
 export default class Nova<
     TButton extends InputID = InputID,
     TStick extends InputID = InputID,
     TPointer extends InputID = InputID,
->
-    extends EventDispatcher<GlobalEvents<TButton, TStick, TPointer>>
-    implements _hascomponents
-{
+> {
     readonly gfx: Renderer;
     readonly gameId: string;
     #timeController: TimeController;
     input: InputManager<TButton, TStick, TPointer>;
     [TRANSFORM_VERSION_MANAGER_SYMBOL] = new GameObjVersionManager();
+    /** Nova-level registries (sprites, fonts, input bindings). */
+    readonly rr: RegistryRegistry;
     /**
-     * App stack. Switching apps does not unload the previous one; only
-     * closeAndGoBack()/quit() unload. Nova itself only handles rendering,
-     * input, and texture loading -- systems/registries live on the App.
+     * Screen stack; screens[0] is the dummy root screen, never popped. Pushing
+     * a screen is opening a sub-application; suspended screens stay alive. Nova
+     * is little more than this stack plus the renderer/input; everything else is
+     * handled by Screen and any subclasses.
      */
-    /** App stack; apps[0] is the dummy root app, never popped. */
-    readonly #apps: App[] = [];
-    get apps(): readonly App[] {
-        return this.#apps;
+    readonly #screens: Screen[] = [];
+    #resolvers: ((value: any) => void)[] = [];
+    get screens(): readonly Screen[] {
+        return this.#screens;
     }
-    get currentApp(): App {
-        return last(this.#apps);
-    }
-    get rr() {
-        return this.currentApp.rr;
+    get screen(): Screen {
+        return last(this.#screens);
     }
     get components() {
-        return this.currentApp.components;
+        return this.screen.components;
     }
     get systems() {
-        return this.currentApp.systems;
+        return this.screen.systems;
     }
     get root() {
-        return this.currentApp.root;
+        return this.screen.root;
     }
-    /** Events go only to the current app; suspended apps receive nothing. */
-    override emit(name: any, arg?: any): void {
-        this.currentApp?.emit(name, arg);
+    /** Events go only to the current screen; suspended screens get none. */
+    emit(name: any, arg?: any): void {
+        this.screen?.emit(name, arg);
     }
     constructor(options: NovaOptions<TButton, TStick, TPointer>) {
-        super();
         this.gameId = options.gameId ?? "nova";
+        this.rr = new RegistryRegistry(this.gameId);
         this.input = new InputManager(
             this,
             options,
             (this.gfx = new Renderer(this, options)),
         );
         this.#timeController = new TimeController(this, options);
-        this.#apps.push(new App(this as any)); // dummy root app
-        // Black screen until start(app) is called.
+        this.#screens.push(new Screen(this as any)); // dummy root screen
+        // Black screen until start(screen) is called.
         this.gfx.doFrame(() => {});
     }
-    /** Start running with the given app. */
-    start(app: App): App {
+    /** Start running with the given screen. */
+    start(screen: Screen): Screen {
         this.start = undefined as any;
-        this.pushApp(app);
+        this.pushScreen(screen);
         this.input.update(0, this.gfx.width, this.gfx.height); // drain
         this.#timeController.start(
             (dt) => this.#fixedTick(dt),
             (dt) => this.#frameMain(dt),
         );
-        return app;
-    }
-    /** Switch to another app; the previous one stays alive on the stack. */
-    pushApp(app: App): App {
-        if (this.#apps.includes(app))
-            throw new Error("App is already on the stack");
-        this.#apps.push(app);
-        return app;
+        return screen;
     }
     /**
-     * Close (unload) the current app and resume the previous, still alive. The
-     * dummy root app can never be popped.
+     * Push a screen (open a sub-application). Resolves with the value the
+     * screen returns when it is popped.
      */
-    closeAndGoBack(): App {
-        if (this.#apps.length <= 1) return this.currentApp;
-        this.#apps.pop()!.close();
-        return this.currentApp;
+    pushScreen<T = void>(screen: Screen): Promise<T> {
+        if (this.#screens.includes(screen))
+            throw new Error("Screen is already on the stack");
+        this.screen.onExit?.();
+        this.#screens.push(screen);
+        screen.onEnter?.();
+        return new Promise<T>((resolve) => this.#resolvers.push(resolve));
+    }
+    /**
+     * Close (unload) the current screen, resume the previous (still alive), and
+     * resolve its pushScreen promise with `value`. The dummy root screen can
+     * never be popped.
+     */
+    popScreen(value?: any): Screen {
+        if (this.#screens.length <= 1) return this.screen;
+        this.#screens.pop()!.close();
+        this.#resolvers.pop()?.(value);
+        this.screen.onEnter?.();
+        return this.screen;
     }
     quit() {
-        while (this.#apps.length > 1) this.#apps.pop()!.close();
+        while (this.#screens.length > 1) this.popScreen();
         this.#timeController.stop();
         this.input.stop();
         this.gfx.destroy();
@@ -175,9 +148,9 @@ export default class Nova<
     }
     #frameMain(dt: number) {
         const r = this.gfx;
-        if (this.currentApp.loading) {
+        if (this.screen.loading) {
             this.input.update(dt, r.width, r.height);
-            r.doFrame(() => this.currentApp.drawLoadingScreen());
+            r.doFrame(() => this.screen.drawLoadingScreen(r.width, r.height));
             return;
         }
         try {
@@ -185,14 +158,14 @@ export default class Nova<
             // Update root object
             this.emit("beforeupdate", dt);
             for (
-                let i = 0, list = this.currentApp.systems.getList();
+                let i = 0, list = this.screen.systems.getList();
                 i < list.length;
                 i++
             )
                 list[i]!.value.beforeUpdate(dt);
-            this.currentApp.root.update(dt);
+            this.screen.root.update(dt);
             for (
-                let i = 0, list = this.currentApp.systems.getList();
+                let i = 0, list = this.screen.systems.getList();
                 i < list.length;
                 i++
             )
@@ -202,7 +175,7 @@ export default class Nova<
             r.doFrame(() => {
                 this.emit("beforedraw", r);
                 for (
-                    let i = 0, list = this.currentApp.systems.getList();
+                    let i = 0, list = this.screen.systems.getList();
                     i < list.length;
                     i++
                 )
@@ -220,7 +193,7 @@ export default class Nova<
                     color: new Color(0, 255, 0),
                 });
                 for (
-                    let i = 0, list = this.currentApp.systems.getList();
+                    let i = 0, list = this.screen.systems.getList();
                     i < list.length;
                     i++
                 )
@@ -232,18 +205,18 @@ export default class Nova<
         }
     }
     #fixedTick(dt: number) {
-        if (this.currentApp.loading) return;
+        if (this.screen.loading) return;
         try {
             this.emit("beforefixedtick", dt);
             for (
-                let i = 0, list = this.currentApp.systems.getList();
+                let i = 0, list = this.screen.systems.getList();
                 i < list.length;
                 i++
             )
                 list[i]!.value.beforeFixedTick(dt);
-            this.currentApp.root.fixedTick(dt);
+            this.screen.root.fixedTick(dt);
             for (
-                let i = 0, list = this.currentApp.systems.getList();
+                let i = 0, list = this.screen.systems.getList();
                 i < list.length;
                 i++
             )
@@ -259,6 +232,6 @@ export default class Nova<
      * where the new registration lands.
      */
     system(id: SystemID, implementation: System): Holder<System> {
-        return this.currentApp.system(id, implementation);
+        return this.screen.system(id, implementation);
     }
 }
