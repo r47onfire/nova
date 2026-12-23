@@ -1,5 +1,5 @@
 import { Vec2 } from "@r47onfire/game-math";
-import { max } from "lib0/math";
+import NEWSTROKE from "./newstroke_ascii.json";
 import type { DrawOpt, Renderer } from "./Renderer";
 
 // cSpell: disable
@@ -125,106 +125,6 @@ const GLYPHS: Record<string, Vec2[][]> = Object.fromEntries(
 
 */
 
-// Newstroke font (http://vovanium.ru/sledy/newstroke/en)
-// extraced from KiCad. ASCII only.
-const NEWSTROKE: string[] = [
-    "JZ",
-    "MWRYSZR[QZRYR[ RRSQGRFSGRSRF",
-    "JZNFNJ RVFVJ",
-    "H]LM[M RRDL_ RYVJV RS_YD",
-    "H\\LZO[T[VZWYXWXUWSVRTQPPNOMNLLLJMHNGPFUFXG RRCR^",
-    "F^J[ZF RMFOGPIOKMLKKJIKGMF RYZZXYVWUUVTXUZW[YZ",
-    "E_[[Z[XZUWPQNNMKMINGPFQFSGTITJSLRMLQKRJTJWKYLZN[Q[SZTYWUXRXP",
-    "MWSFQJ",
-    "KYVcUbS_R]QZPUPQQLRISGUDVC",
-    "KYNcObQ_R]SZTUTQSLRIQGODNC",
-    "JZRFRK RMIRKWI ROORKUO",
-    "E_JSZS RR[RK",
-    "MWSZS[R]Q^",
-    "E_JSZS",
-    "MWRYSZR[QZRYR[",
-    "G][EI`",
-    "H\\QFSFUGVHWJXNXSWWVYUZS[Q[OZNYMWLSLNMJNHOGQF",
-    "H\\X[L[ RR[RFPINKLL",
-    "H\\LHMGOFTFVGWHXJXLWOK[X[",
-    "H\\KFXFQNTNVOWPXRXWWYVZT[N[LZKY",
-    "H\\VMV[ RQELTYT",
-    "H\\WFMFLPMOONTNVOWPXRXWWYVZT[O[MZLY",
-    "H\\VFRFPGOHMKLOLWMYNZP[T[VZWYXWXRWPVOTNPNNOMPLR",
-    "H\\KFYFP[",
-    "H\\PONNMMLKLJMHNGPFTFVGWHXJXKWMVNTOPONPMQLSLWMYNZP[T[VZWYXWXSWQVPTO",
-    "H\\N[R[TZUYWVXRXJWHVGTFPFNGMHLJLOMQNRPSTSVRWQXO",
-    "MWRYSZR[QZRYR[ RRNSORPQORNRP",
-    "MWSZS[R]Q^ RRNSORPQORNRP",
-    "E_ZMJSZY",
-    "E_JPZP RZVJV",
-    "E_JMZSJY",
-    "I[QYRZQ[PZQYQ[ RMGOFTFVGWIWKVMUNSORPQRQS",
-    "D_VQUPSOQOOPNQMSMUNWOXQYSYUXVW RVOVWWXXXZW[U[PYMVKRJNKKMIPHTIXK[N]R^V]Y[",
-    "I[MUWU RK[RFY[",
-    "G\\SPVQWRXTXWWYVZT[L[LFSFUGVHWJWLVNUOSPLP",
-    "F[WYVZS[Q[NZLXKVJRJOKKLINGQFSFVGWH",
-    "G\\L[LFQFTGVIWKXOXRWVVXTZQ[L[",
-    "H[MPTP RW[M[MFWF",
-    "HZTPMP RM[MFWF",
-    "F[VGTFQFNGLIKKJOJRKVLXNZQ[S[VZWYWRSR",
-    "G]L[LF RLPXP RX[XF",
-    "MWR[RF",
-    "JZUFUUTXRZO[M[",
-    "G\\L[LF RX[OO RXFLR",
-    "HYW[M[MF",
-    "F^K[KFRUYFY[",
-    "G]L[LFX[XF",
-    "G]PFTFVGXIYMYTXXVZT[P[NZLXKTKMLINGPF",
-    "G\\L[LFTFVGWHXJXMWOVPTQLQ",
-    "G]Z]X\\VZSWQVOV RP[NZLXKTKMLINGPFTFVGXIYMYTXXVZT[P[",
-    "G\\X[QQ RL[LFTFVGWHXJXMWOVPTQLQ",
-    "H\\LZO[T[VZWYXWXUWSVRTQPPNOMNLLLJMHNGPFUFXG",
-    "JZLFXF RR[RF",
-    "G]LFLWMYNZP[T[VZWYXWXF",
-    "I[KFR[YF",
-    "F^IFN[RLV[[F",
-    "H\\KFY[ RYFK[",
-    "I[RQR[ RKFRQYF",
-    "H\\KFYFK[Y[",
-    "KYVbQbQDVD",
-    "KYID[_",
-    "KYNbSbSDND",
-    "LXNHREVH",
-    "JZJ]Z]",
-    "NVPESH",
-    "I\\W[WPVNTMPMNN RWZU[P[NZMXMVNTPSUSWR",
-    "H[M[MF RMNOMSMUNVOWQWWVYUZS[O[MZ",
-    "HZVZT[P[NZMYLWLQMONNPMTMVN",
-    "I\\W[WF RWZU[Q[OZNYMWMQNOONQMUMWN",
-    "I[VZT[P[NZMXMPNNPMTMVNWPWRMT",
-    "MYOMWM RR[RISGUFWF",
-    "I\\WMW^V`UaSbPbNa RWZU[Q[OZNYMWMQNOONQMUMWN",
-    "H[M[MF RV[VPUNSMPMNNMO",
-    "MWR[RM RRFQGRHSGRFRH",
-    "MWRMR_QaObNb RRFQGRHSGRFRH",
-    "IZN[NF RPSV[ RVMNU",
-    "MXU[SZRXRF",
-    "D`I[IM RIOJNLMOMQNRPR[ RRPSNUMXMZN[P[[",
-    "I\\NMN[ RNOONQMTMVNWPW[",
-    "H[P[NZMYLWLQMONNPMSMUNVOWQWWVYUZS[P[",
-    "H[MMMb RMNOMSMUNVOWQWWVYUZS[O[MZ",
-    "I\\WMWb RWZU[Q[OZNYMWMQNOONQMUMWN",
-    "KXP[PM RPQQORNTMVM",
-    "J[NZP[T[VZWXWWVUTTQTOSNQNPONQMTMVN",
-    "MYOMWM RRFRXSZU[W[",
-    "H[VMV[ RMMMXNZP[S[UZVY",
-    "JZMMR[WM",
-    "G]JMN[RQV[ZM",
-    "IZL[WM RLMW[",
-    "JZMMR[ RWMR[P`OaMb",
-    "IZLMWML[W[",
-    "KYVcUcSbR`RVQTOSQRRPRFSDUCVC",
-    "H\\RbRD",
-    "KYNcOcQbR`RVSTUSSRRPRFQDOCNC",
-    "KZMSNRPQTSVRWQ",
-];
-
 interface Glyph {
     advance: number;
     strokes: Vec2[][];
@@ -233,8 +133,7 @@ const glyphCache = new Map<string, Glyph>();
 function glyph(ch: string): Glyph {
     let result = glyphCache.get(ch);
     if (!result) {
-        const code = ch.charCodeAt(0);
-        const data = NEWSTROKE[code >= 32 && code < 127 ? code - 32 : 31]!;
+        const data = NEWSTROKE[ch as keyof typeof NEWSTROKE] ?? NEWSTROKE["?"];
         const left = data.charCodeAt(0) - 82;
         const right = data.charCodeAt(1) - 82;
         result = {
