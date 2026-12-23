@@ -36,6 +36,7 @@ import { Registry } from "../registry";
 import { deepEqual } from "../utils";
 import { DefaultVertex, makeDefaultVertexFormat } from "./defaultVertexFormat";
 import { FrameBuffer } from "./FrameBuffer";
+import { TexRegion } from "./TexPacker";
 import {
     CircleMesh,
     EllipseMesh,
@@ -354,6 +355,7 @@ export class Renderer {
         this.#internalTextures[InternalTexture.SCREEN] = new TexRegion(
             fbTex,
             new Quad(0, 0, 1, 1),
+            -1,
         );
         this.#frameBuffer = new FrameBuffer(this, fbTex);
         this.#width = canvas.offsetWidth / scale;
@@ -1054,24 +1056,5 @@ export class Renderer {
     }
     get height() {
         return this.#height;
-    }
-}
-
-/**
- * One packed image. The renderer owns packing: `tex`/`quad` are where it
- * currently lives in the atlas and change on repack -- game code should use the
- * id and `width`/`height`, never the atlas location.
- */
-class TexRegion {
-    constructor(
-        public tex: Texture,
-        public quad: Quad,
-    ) {}
-
-    get w(): number {
-        return this.quad.w * this.tex.w;
-    }
-    get h(): number {
-        return this.quad.h * this.tex.h;
     }
 }

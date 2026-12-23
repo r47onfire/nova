@@ -39,7 +39,20 @@ const drawImageSourceAt = (
     }
 };
 
-export type Frame = { tex: Texture; q: Quad; id: number };
+/** One packed image; id is assigned by the TexPacker counter. */
+export class TexRegion {
+    constructor(
+        public tex: Texture,
+        public quad: Quad,
+        public id: number,
+    ) {}
+    get w(): number {
+        return this.quad.w * this.tex.w;
+    }
+    get h(): number {
+        return this.quad.h * this.tex.h;
+    }
+}
 
 class TexMap {
     constructor(
@@ -50,7 +63,7 @@ class TexMap {
     hg = new PackerHashGrid();
     fch: RectNode | undefined = undefined;
     fct: RectNode | undefined = undefined;
-    _addRect(node: RectNode) {
+    addRect(node: RectNode) {
         if (this.fch === undefined) {
             this.fch = this.fct = node;
             node.prev = undefined;
@@ -62,7 +75,7 @@ class TexMap {
             this.fch = node;
         }
     }
-    _removeRect(node: RectNode) {
+    removeRect(node: RectNode) {
         if (node.prev) {
             node.prev.next = node.next;
         } else {
@@ -76,7 +89,7 @@ class TexMap {
         }
         node.next = node.prev = undefined;
     }
-    _isInFreeList(node: RectNode) {
+    isInFreelist(node: RectNode) {
         return (
             node.prev !== undefined ||
             node.next !== undefined ||
@@ -101,7 +114,7 @@ class PackerHashGrid {
 
     constructor(private c = 64) {}
 
-    _insert(node: RectNode) {
+    insert(node: RectNode) {
         const {
             rect: {
                 pos: { x, y },
@@ -123,7 +136,7 @@ class PackerHashGrid {
         }
     }
 
-    _remove(node: RectNode) {
+    remove(node: RectNode) {
         const {
             rect: {
                 pos: { x, y },
@@ -173,48 +186,61 @@ class PackerHashGrid {
 
 class FilterTexPacker {
     _textures: Texture[] = [];
-    #big: Frame[] = [];
+    #big: TexRegion[] = [];
     #used = new Map<number, RectNode>();
-    _curMap!: TexMap;
+    #curMap!: TexMap;
     #tex2Map = new Map<Texture, TexMap>();
 
+    #packer: TexPacker;
+    #filter: TexFilter;
+    #gfx: Renderer;
+    #width: number;
+    #height: number;
+    #padding: number;
+
     constructor(
-        private _p: TexPacker,
-        private _f: TexFilter,
-        private _gfx: Renderer,
-        private _w: number,
-        private _h: number,
-        private _pad: number,
+        packer: TexPacker,
+        filter: TexFilter,
+        gfx: Renderer,
+        width: number,
+        height: number,
+        padding: number,
     ) {
         this.#newTexture();
+        this.#packer = packer;
+        this.#filter = filter;
+        this.#gfx = gfx;
+        this.#width = width;
+        this.#height = height;
+        this.#padding = padding;
     }
 
-    _hasPendingRefresh = false;
+    #dirty = false;
     #newTexture(): TexMap {
         this._sync();
         const el = document.createElement("canvas");
-        el.width = this._w;
-        el.height = this._h;
-        const tex = Texture.fromImage(this._gfx, el, this._f);
+        el.width = this.#width;
+        el.height = this.#height;
+        const tex = Texture.fromImage(this.#gfx, el, this.#filter);
         this._textures.push(tex);
 
         const ctx = el.getContext("2d");
         if (!ctx) throw new Error("Failed to get 2d context");
 
-        this.#tex2Map.set(tex, (this._curMap = new TexMap(tex, el, ctx)));
-        return this._curMap;
+        this.#tex2Map.set(tex, (this.#curMap = new TexMap(tex, el, ctx)));
+        return this.#curMap;
     }
     _sync() {
-        if (this._hasPendingRefresh) {
-            this._curMap.tex.update(this._curMap.el);
-            this._hasPendingRefresh = false;
+        if (this.#dirty) {
+            this.#curMap.tex.update(this.#curMap.el);
+            this.#dirty = false;
         }
     }
 
-    _single(img: ImageSource): Frame {
-        const f = this._p._saveFrame(
+    addSingle(img: ImageSource): TexRegion {
+        const f = this.#packer._saveRegion(
             this,
-            Texture.fromImage(this._gfx, img, this._f),
+            Texture.fromImage(this.#gfx, img, this.#filter),
             new Quad(0, 0, 1, 1),
         );
         this.#big.push(f);
@@ -230,20 +256,20 @@ class FilterTexPacker {
         imgWidth: number,
         imgHeight: number,
     ) {
-        const m = this._curMap;
+        const m = this.#curMap;
         drawImageSourceAt(m.ctx, img, x, y, chopX, chopY, imgWidth, imgHeight);
-        this._hasPendingRefresh = true;
+        this.#dirty = true;
     }
 
-    _add(img: ImageSource, chopQuad: Quad | undefined): Frame {
+    add(img: ImageSource, chopQuad: Quad | undefined): TexRegion {
         const imgWidth = img.width * (chopQuad?.w ?? 1);
         const imgHeight = img.height * (chopQuad?.h ?? 1);
         const chopX = img.width * (chopQuad?.x ?? 0);
         const chopY = img.height * (chopQuad?.y ?? 0);
-        const pad = this._pad;
+        const pad = this.#padding;
         const paddedWidth = imgWidth + pad;
         const paddedHeight = imgHeight + pad;
-        let m = this._curMap;
+        let m = this.#curMap;
         let { el: curEl, tex: curTex } = m;
 
         const maxX = curEl.width,
@@ -253,7 +279,7 @@ class FilterTexPacker {
 
         if (paddedWidth > maxX || paddedHeight > maxY) {
             // No chance of ever fitting.
-            return this._single(img);
+            return this.addSingle(img);
         }
 
         // find position
@@ -287,7 +313,7 @@ class FilterTexPacker {
                     if (doesitfit()) {
                         foundParentNode = node;
                         found = foundCornerIsTopRight = true;
-                        if (childBL) m._removeRect(node);
+                        if (childBL) m.removeRect(node);
                         break;
                     }
                 }
@@ -299,7 +325,7 @@ class FilterTexPacker {
                         foundParentNode = node;
                         found = true;
                         foundCornerIsTopRight = false;
-                        if (childTR) m._removeRect(node);
+                        if (childTR) m.removeRect(node);
                         break;
                     }
                 }
@@ -314,7 +340,7 @@ class FilterTexPacker {
 
         this._blit(img, x, y, chopX, chopY, imgWidth, imgHeight);
 
-        const f = this._p._saveFrame(
+        const f = this.#packer._saveRegion(
             this,
             curTex,
             new Quad(x / maxX, y / maxY, imgWidth / maxX, imgHeight / maxY),
@@ -333,15 +359,19 @@ class FilterTexPacker {
         }
 
         this.#used.set(f.id, newNode);
-        m.hg._insert(newNode);
-        m._addRect(newNode);
+        m.hg.insert(newNode);
+        m.addRect(newNode);
 
         return f;
     }
-    _addPrepacked(img: ImageSource, frames: Quad[]): Frame[] {
-        const main = this._add(img, undefined);
+    addPrepacked(img: ImageSource, frames: Quad[]): TexRegion[] {
+        const main = this.add(img, undefined);
         return frames.map((frame) =>
-            this._p._saveFrame(this, main.tex, Quad_scale(main.q, frame)),
+            this.#packer._saveRegion(
+                this,
+                main.tex,
+                Quad_scale(main.quad, frame),
+            ),
         );
     }
     _free() {
@@ -375,8 +405,8 @@ class FilterTexPacker {
         const m = this.#tex2Map.get(tex)!;
         m.ctx.clearRect(x, y, width, height);
 
-        m.hg._remove(node);
-        if (m._isInFreeList(node)) m._removeRect(node);
+        m.hg.remove(node);
+        if (m.isInFreelist(node)) m.removeRect(node);
 
         // free parent corner
         const parent = node.parent;
@@ -387,11 +417,11 @@ class FilterTexPacker {
             if (parent.childBL === node) {
                 parent.childBL = undefined;
             }
-            if (!m._isInFreeList(parent)) m._addRect(parent);
+            if (!m.isInFreelist(parent)) m.addRect(parent);
         }
 
         this.#used.delete(packerId);
-        this._hasPendingRefresh = true;
+        this.#dirty = true;
     }
 }
 
@@ -405,7 +435,7 @@ export class TexPacker {
         private _h: number,
         private _pad: number,
     ) {}
-    _getPacker(filter: TexFilter): FilterTexPacker {
+    getPacker(filter: TexFilter): FilterTexPacker {
         return (this._packers[filter] ??= new FilterTexPacker(
             this,
             filter,
@@ -415,33 +445,33 @@ export class TexPacker {
             this._pad,
         ));
     }
-    _saveFrame(packer: FilterTexPacker, tex: Texture, quad: Quad): Frame {
+    _saveRegion(packer: FilterTexPacker, tex: Texture, quad: Quad): TexRegion {
         const id = this._last++;
         this._idsToPackers[id] = packer;
-        return {
-            id,
-            tex,
-            q: quad,
-        };
+        return new TexRegion(tex, quad, id);
     }
-    add(img: ImageSource, filter: TexFilter, chopQuad?: Quad): Frame {
-        return this._getPacker(filter)._add(img, chopQuad);
+    add(img: ImageSource, filter: TexFilter, chopQuad?: Quad): TexRegion {
+        return this.getPacker(filter).add(img, chopQuad);
     }
-    addPrepacked(img: ImageSource, filter: TexFilter, frames: Quad[]): Frame[] {
-        return this._getPacker(filter)._addPrepacked(img, frames);
+    addPrepacked(
+        img: ImageSource,
+        filter: TexFilter,
+        frames: Quad[],
+    ): TexRegion[] {
+        return this.getPacker(filter).addPrepacked(img, frames);
     }
     // create a image with a single texture
-    addSingle(img: ImageSource, filter: TexFilter): Frame {
-        return this._getPacker(filter)._single(img);
+    addSingle(img: ImageSource, filter: TexFilter): TexRegion {
+        return this.getPacker(filter).addSingle(img);
     }
     syncIfPending() {
         values(this._packers).forEach((p) => p!._sync());
     }
-    _remove(id: number) {
+    remove(id: number) {
         this._idsToPackers[id]?._remove(id);
         delete this._idsToPackers[id];
     }
-    _free() {
+    free() {
         values(this._packers).forEach((p) => p!._free());
         this._packers = {};
     }
