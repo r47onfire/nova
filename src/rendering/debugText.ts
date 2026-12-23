@@ -2,6 +2,8 @@ import { Vec2 } from "@r47onfire/game-math";
 import { max } from "lib0/math";
 import type { DrawOpt, Renderer } from "./Renderer";
 
+// cSpell: disable
+
 /**
  * Debug vector text: single-stroke ASCII glyphs drawn as paths with drawLines,
  * no texture packer or font asset needed. Glyphs live on a 12x18 grid (y down,
@@ -292,6 +294,7 @@ export function drawDebugText(renderer: Renderer, opt: DrawDebugTextOpt): void {
 
     let cx = 0;
     let cy = 0;
+    const { text: _text, size: _size, anchor: _anchor, ...rest } = opt;
     for (const ch of opt.text) {
         if (ch === "\n") {
             cx = 0;
@@ -306,7 +309,6 @@ export function drawDebugText(renderer: Renderer, opt: DrawDebugTextOpt): void {
             const pts = stroke.map(
                 (p) => new Vec2(cx + p.x * scale, cy + p.y * scale),
             );
-            const { text: _text, size: _size, anchor: _anchor, ...rest } = opt;
             renderer.drawLines({
                 ...rest,
                 pts,

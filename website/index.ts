@@ -25,7 +25,6 @@ game.start(
                 });
                 drawDebugText(r, {
                     text: testText,
-                    size: 32,
                     width: 2,
                     pos: new Vec2(10, 10),
                 });
