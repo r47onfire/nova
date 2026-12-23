@@ -281,8 +281,9 @@ export class Renderer {
             throw new Error("WebGL 2 not supported (what?!)");
         }
         this.gl = gl;
-        const { TEXTURE_2D, FRAMEBUFFER, RENDERBUFFER, DITHER } = gl;
+        const { TEXTURE_2D, FRAMEBUFFER, RENDERBUFFER, DITHER, BLEND } = gl;
         gl.enable(DITHER);
+        gl.enable(BLEND);
 
         this.#setFuncs = {
             [StackKind.TEXTURE_2D](tex) {
