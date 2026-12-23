@@ -13,18 +13,20 @@ game.start(
             const r = this.GAME.gfx;
             this.on("afterdraw", () => {
                 r.drawRect({
-                    pos: new Vec2(100, 100),
+                    pos: new Vec2(100, 200),
                     width: 100,
                     height: 100,
                     color: new Color(255, 0, 0),
                 });
                 r.drawCircle({
-                    pos: new Vec2(350, 150),
+                    pos: new Vec2(350, 250),
                     radius: 50,
                     color: new Color(0, 255, 0),
                 });
                 drawDebugText(r, {
                     text: testText,
+                    size: 32,
+                    width: 2,
                     pos: new Vec2(10, 10),
                 });
             });

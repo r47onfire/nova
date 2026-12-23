@@ -13,6 +13,7 @@ export type FontID = Id<"nova:font">;
  * nothing to load.
  */
 export type Font =
+    | { kind: "vector" }
     | {
           kind: "bitmap";
           /** Pixel size the glyphs were packed at. */
