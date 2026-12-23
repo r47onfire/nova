@@ -119,87 +119,24 @@ export class Mesh<F extends StringMatrix> {
             return;
         }
 
-        // Segment quads. At a joint, the inner corner of each quad is
-        // trimmed to where the two inner edges cross, so the quads do not
-        // overlap each other either (the outer corner stays put; the disc
-        // wedge fills the gap). The inner crossing is always near the
-        // joint, unlike the outer miter point at a sharp spike.
-        const segOf = (i: number) => {
+        // Segment rectangles, centered on each segment. No trimming:
+        // adjacent rectangles overlap a little on the inner side of a
+        // joint, which is the original look; the disc wedges below fill
+        // the outer gap without overlapping either rectangle.
+        const count = closed ? n : n - 1;
+        for (let i = 0; i < count; i++) {
             const a = at(i);
             const b = at(i + 1);
             const dx = b.x - a.x;
             const dy = b.y - a.y;
             const len = sqrt(dx * dx + dy * dy);
-            return { dx, dy, nx: (-dy / len) * half, ny: (dx / len) * half };
-        };
-        // Inner corner at joint i for the segment on one side: intersect
-        // this segment's inner edge line with the other segment's.
-        const innerCorner = (
-            i: number,
-            seg: ReturnType<typeof segOf>,
-            other: ReturnType<typeof segOf>,
-        ) => {
-            const p = at(i);
-            const det = seg.dx * other.dy - seg.dy * other.dx;
-            if (det === 0) return null;
-            // Inner side: the side towards the turn. det > 0 (turning
-            // towards +normal of seg) makes +normal the inner side.
-            const side = det > 0 ? 1 : -1;
-            const ox = p.x + side * seg.nx;
-            const oy = p.y + side * seg.ny;
-            const lambda =
-                ((p.x + side * other.nx - ox) * other.dy -
-                    (p.y + side * other.ny - oy) * other.dx) /
-                det;
-            return {
-                x: ox + seg.dx * lambda,
-                y: oy + seg.dy * lambda,
-                side,
-            };
-        };
-        const count = closed ? n : n - 1;
-        for (let i = 0; i < count; i++) {
-            const a = at(i);
-            const b = at(i + 1);
-            const seg = segOf(i);
-            const { nx, ny } = seg;
-            let ax1 = a.x + nx,
-                ay1 = a.y + ny,
-                ax2 = a.x - nx,
-                ay2 = a.y - ny;
-            let bx1 = b.x + nx,
-                by1 = b.y + ny,
-                bx2 = b.x - nx,
-                by2 = b.y - ny;
-            if (closed || i > 0) {
-                const c = innerCorner(i, seg, segOf(i - 1));
-                if (c) {
-                    if (c.side > 0) {
-                        ax1 = c.x;
-                        ay1 = c.y;
-                    } else {
-                        ax2 = c.x;
-                        ay2 = c.y;
-                    }
-                }
-            }
-            if (closed || i < count - 1) {
-                const c = innerCorner(i + 1, seg, segOf(i + 1));
-                if (c) {
-                    if (c.side > 0) {
-                        bx1 = c.x;
-                        by1 = c.y;
-                    } else {
-                        bx2 = c.x;
-                        by2 = c.y;
-                    }
-                }
-            }
+            const nx = (-dy / len) * half;
+            const ny = (dx / len) * half;
             const base = this.vertices.length;
-            this.pv(ax1, ay1, color);
-            this.pv(bx1, by1, color);
-            this.pv(bx2, by2, color);
-            this.pv(ax2, ay2, color);
+            this.pv(a.x + nx, a.y + ny, color);
+            this.pv(b.x + nx, b.y + ny, color);
+            this.pv(b.x - nx, b.y - ny, color);
+            this.pv(a.x - nx, a.y - ny, color);
             this.indices.push(
                 base,
                 base + 1,
