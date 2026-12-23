@@ -93,7 +93,6 @@ export function drawDebugText(renderer: Renderer, opt: DrawDebugTextOpt): void {
                     (p) => new Vec2(cx + p.x * scale, cy + p.y * scale),
                 ),
                 width: opt.width ?? 1,
-                join: "none",
             });
         }
         cx += g.advance * scale;

@@ -2,10 +2,10 @@ import { Color, Vec2 } from "@r47onfire/game-math";
 import { StringMatrix } from "../../utils/types";
 import { RenderModifiers } from "../RenderModifiers";
 import { VertexFormat } from "../vertex";
-import { Mesh, type LineCap, type LineJoin } from "./Mesh";
+import { Mesh } from "./Mesh";
 
 /**
- * A polyline through `pts`, drawn as one triangle strip. Superclass of
+ * A polyline through `pts`: segment quads with round joints/caps. Superclass of
  * ShapeMesh, whose outline is a closed polyline.
  */
 export class PolylineMesh<F extends StringMatrix> extends Mesh<F> {
@@ -13,8 +13,6 @@ export class PolylineMesh<F extends StringMatrix> extends Mesh<F> {
     color?: Color;
     width = 1;
     closed = false;
-    join: LineJoin = "round";
-    cap: LineCap = "round";
 
     constructor(
         format: VertexFormat<F>,
@@ -27,13 +25,6 @@ export class PolylineMesh<F extends StringMatrix> extends Mesh<F> {
     override update() {
         this.vertices.length = 0;
         this.indices.length = 0;
-        this.pl(
-            this.pts,
-            this.closed,
-            this.width,
-            this.color,
-            this.join,
-            this.cap,
-        );
+        this.pl(this.pts, this.closed, this.width, this.color);
     }
 }

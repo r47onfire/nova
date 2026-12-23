@@ -101,7 +101,7 @@ describe("shape meshes", () => {
         mesh.width = 4;
         mesh.update();
         // Quad plus a round cap semicircle at each end (r=2).
-        expect(triangleAreaSum(mesh)).toBeCloseTo(413.6, 1);
+        expect(triangleAreaSum(mesh)).toBeCloseTo(412.24, 1);
     });
 
     test("PointMesh draws a disc", () => {
@@ -112,42 +112,30 @@ describe("shape meshes", () => {
         expect(triangleAreaSum(mesh)).toBeCloseTo(Math.PI * 9, 0);
     });
 
-    test("PolylineMesh joins segments", () => {
+    test("PolylineMesh joins segments without overlap", () => {
         const mesh = new PolylineMesh(FORMAT, [
             new Vec2(0, 0),
             new Vec2(100, 0),
             new Vec2(100, 100),
         ]);
         mesh.width = 2;
-        mesh.cap = "butt";
         mesh.update();
-        // Two 100x2 segments, no overlap at the joint (the old disc
-        // joints double-drew translucent lines): Kaplay's round join
-        // sweeps from the inner intersection, area just under 400.
-        expect(triangleAreaSum(mesh)).toBeCloseTo(399.13, 1);
-
-        mesh.join = "bevel";
-        mesh.update();
-        expect(triangleAreaSum(mesh)).toBeCloseTo(399.5, 1);
-
-        mesh.join = "miter";
-        mesh.update();
-        expect(triangleAreaSum(mesh)).toBeCloseTo(400, 1);
+        // Two 100x2 segment quads (inner corner trimmed, so no overlap),
+        // a quarter-disc wedge at the joint, and a semicircle cap at
+        // each end. Triangle area sum equals the union area only if
+        // nothing double-draws.
+        expect(triangleAreaSum(mesh)).toBeCloseTo(403.83, 1);
     });
 
-    test("PolylineMesh caps", () => {
+    test("PolylineMesh straight line has round caps", () => {
         const mesh = new PolylineMesh(FORMAT, [
             new Vec2(0, 0),
             new Vec2(100, 0),
         ]);
         mesh.width = 2;
-        mesh.cap = "butt";
         mesh.update();
-        expect(triangleAreaSum(mesh)).toBeCloseTo(200, 1);
-
-        mesh.cap = "square";
-        mesh.update();
-        expect(triangleAreaSum(mesh)).toBeCloseTo(204, 1);
+        // 100x2 quad plus two semicircle caps (r=1), no overlap.
+        expect(triangleAreaSum(mesh)).toBeCloseTo(203.06, 1);
     });
 });
 

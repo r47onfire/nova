@@ -1,5 +1,5 @@
 import { Color, cos, sin, Vec2 } from "@r47onfire/game-math";
-import { sqrt } from "lib0/math.js";
+import { ceil, max, sqrt } from "lib0/math";
 import { StringMatrix } from "../../utils/types";
 import { DefaultVertex } from "../defaultVertexFormat";
 import type { Renderer } from "../Renderer";
@@ -8,11 +8,6 @@ import { Vertex, VertexFormat } from "../vertex";
 
 const DISC_SCRATCH: Vec2[] = [];
 const ORDER_SCRATCH: number[] = [];
-
-/** Line join style, as in Kaplay. "none" joins like "bevel". */
-export type LineJoin = "none" | "round" | "bevel" | "miter";
-/** Line cap style, as in Kaplay. */
-export type LineCap = "butt" | "round" | "square";
 
 export class Mesh<F extends StringMatrix> {
     constructor(
@@ -78,98 +73,32 @@ export class Mesh<F extends StringMatrix> {
             this.indices.push(center, center + pts.length, center + 1);
     }
 
-    /** Disc of radius half around (cx, cy): round cap / joint / dot. */
-    protected pd(cx: number, cy: number, half: number, color?: Color) {
+    /** Disc of around (cx, cy): round cap / joint / dot. */
+    protected pd(cx: number, cy: number, radius: number, color?: Color) {
         const segments = 8;
         for (let j = 0; j < segments; j++) {
             const angle = (j / segments) * Math.PI * 2;
             const point = (DISC_SCRATCH[j] ??= new Vec2());
-            point.x = cx + cos(angle) * half;
-            point.y = cy + sin(angle) * half;
+            point.x = cx + cos(angle) * radius;
+            point.y = cy + sin(angle) * radius;
         }
         this.pf(cx, cy, DISC_SCRATCH, color);
     }
 
     /**
-     * "push line": Append a polyline as one triangle strip of vertex pairs,
-     * ported from Kaplay's drawLines (bevel/round/miter joins, butt/round/
-     * square caps). A strip, not segment quads plus discs, so translucent lines
-     * do not draw over themselves at joints. A single point draws a dot (disc
-     * for round cap, square for square cap, nothing for butt).
+     * "push line": Append a polyline as segment quads plus, at each point, only
+     * the part of the round disc the adjacent quads do not already cover. A
+     * segment quad covers the half-disc facing its other end, so the uncovered
+     * part is the wedge facing away from both neighbors: a semicircle at an
+     * endpoint, a quarter disc at a right-angle joint, nothing on a straight
+     * run, and a small round tip at a sharp spike. Nothing overlaps, so
+     * translucent lines do not double-draw at joints, and sharp corners keep
+     * their shape. A single point draws one disc.
      */
-    protected pl(
-        pts: Vec2[],
-        closed: boolean,
-        width: number,
-        color?: Color,
-        join: LineJoin = "round",
-        cap: LineCap = "round",
-    ) {
+    protected pl(pts: Vec2[], closed: boolean, width: number, color?: Color) {
         const half = width / 2;
-        // Effective point count, skipping consecutive repeats (and the
-        // closed wrap repeat) without allocating a filtered copy: index
-        // through a small remap built on the fly is overkill, so walk with
-        // prev/next pointers instead. First, find first/last distinct pts.
-        let first = -1;
-        let last = -1;
-        let distinct = 0;
-        for (let i = 0; i < pts.length; i++) {
-            const p = pts[i]!;
-            if (first < 0) {
-                first = last = i;
-                distinct = 1;
-            } else if (p.x !== pts[last]!.x || p.y !== pts[last]!.y) {
-                last = i;
-                distinct++;
-            }
-        }
-        if (distinct === 0) return;
-        if (distinct === 1) {
-            const p = pts[first]!;
-            if (cap === "round") this.pd(p.x, p.y, half, color);
-            else if (cap === "square") {
-                const base = this.vertices.length;
-                this.pv(p.x - half, p.y - half, color);
-                this.pv(p.x + half, p.y - half, color);
-                this.pv(p.x + half, p.y + half, color);
-                this.pv(p.x - half, p.y + half, color);
-                this.indices.push(
-                    base,
-                    base + 1,
-                    base + 3,
-                    base + 1,
-                    base + 2,
-                    base + 3,
-                );
-            }
-            return;
-        }
-        const loop = closed;
-        const base = this.vertices.length;
-        let pairs = 0;
-        const pair = (x1: number, y1: number, x2: number, y2: number) => {
-            this.pv(x1, y1, color);
-            this.pv(x2, y2, color);
-            pairs++;
-        };
-        // Segment from a to b: unit direction (dx, dy), normal (nx, ny)
-        // scaled by half.
-        const seg = (a: Vec2, b: Vec2) => {
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
-            const len = sqrt(dx * dx + dy * dy);
-            return {
-                dx,
-                dy,
-                len,
-                nx: (dy / len) * half,
-                ny: (-dx / len) * half,
-            };
-        };
-        // Distinct points in order, wrapping for a loop. Kaplay walks
-        // pts[1..] with the previous segment seeded from the wrap segment
-        // for loops; here the walk visits each distinct point once as a
-        // join (loop) or endpoints plus joins (open).
+        // Distinct points in order, skipping consecutive repeats and the
+        // closed wrap repeat.
         const order = ORDER_SCRATCH;
         order.length = 0;
         for (let i = 0; i < pts.length; i++) {
@@ -177,143 +106,160 @@ export class Mesh<F extends StringMatrix> {
             const prev = order.length ? pts[order[order.length - 1]!]! : null;
             if (!prev || p.x !== prev.x || p.y !== prev.y) order.push(i);
         }
-        if (loop && order.length > 1) {
+        if (closed && order.length > 1) {
             const a = pts[order[0]!]!;
             const b = pts[order[order.length - 1]!]!;
             if (a.x === b.x && a.y === b.y) order.pop();
         }
         const n = order.length;
+        if (n === 0) return;
         const at = (i: number) => pts[order[((i % n) + n) % n]!]!;
+        if (n === 1) {
+            this.pd(at(0).x, at(0).y, half, color);
+            return;
+        }
 
-        const capFan = (p: Vec2, s: ReturnType<typeof seg>, start: boolean) => {
-            if (cap === "square") {
-                const dirx = (s.dx / s.len) * half * (start ? -1 : 1);
-                const diry = (s.dy / s.len) * half * (start ? -1 : 1);
-                pair(
-                    p.x + dirx - s.nx,
-                    p.y + diry - s.ny,
-                    p.x + dirx + s.nx,
-                    p.y + diry + s.ny,
-                );
-            } else if (cap === "round") {
-                const steps = Math.max(half, 10);
-                const angle = Math.PI / steps;
-                const cs = cos(angle);
-                const sn = sin(angle);
-                let vx = s.nx;
-                let vy = s.ny;
-                for (let j = 0; j < steps; j++) {
-                    if (start) {
-                        pair(p.x, p.y, p.x - vx, p.y - vy);
-                        const nvx = vx * cs - vy * sn;
-                        vy = vx * sn + vy * cs;
-                        vx = nvx;
+        // Segment quads. At a joint, the inner corner of each quad is
+        // trimmed to where the two inner edges cross, so the quads do not
+        // overlap each other either (the outer corner stays put; the disc
+        // wedge fills the gap). The inner crossing is always near the
+        // joint, unlike the outer miter point at a sharp spike.
+        const segOf = (i: number) => {
+            const a = at(i);
+            const b = at(i + 1);
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const len = sqrt(dx * dx + dy * dy);
+            return { dx, dy, nx: (-dy / len) * half, ny: (dx / len) * half };
+        };
+        // Inner corner at joint i for the segment on one side: intersect
+        // this segment's inner edge line with the other segment's.
+        const innerCorner = (
+            i: number,
+            seg: ReturnType<typeof segOf>,
+            other: ReturnType<typeof segOf>,
+        ) => {
+            const p = at(i);
+            const det = seg.dx * other.dy - seg.dy * other.dx;
+            if (det === 0) return null;
+            // Inner side: the side towards the turn. det > 0 (turning
+            // towards +normal of seg) makes +normal the inner side.
+            const side = det > 0 ? 1 : -1;
+            const ox = p.x + side * seg.nx;
+            const oy = p.y + side * seg.ny;
+            const lambda =
+                ((p.x + side * other.nx - ox) * other.dy -
+                    (p.y + side * other.ny - oy) * other.dx) /
+                det;
+            return {
+                x: ox + seg.dx * lambda,
+                y: oy + seg.dy * lambda,
+                side,
+            };
+        };
+        const count = closed ? n : n - 1;
+        for (let i = 0; i < count; i++) {
+            const a = at(i);
+            const b = at(i + 1);
+            const seg = segOf(i);
+            const { nx, ny } = seg;
+            let ax1 = a.x + nx,
+                ay1 = a.y + ny,
+                ax2 = a.x - nx,
+                ay2 = a.y - ny;
+            let bx1 = b.x + nx,
+                by1 = b.y + ny,
+                bx2 = b.x - nx,
+                by2 = b.y - ny;
+            if (closed || i > 0) {
+                const c = innerCorner(i, seg, segOf(i - 1));
+                if (c) {
+                    if (c.side > 0) {
+                        ax1 = c.x;
+                        ay1 = c.y;
                     } else {
-                        const nvx = vx * cs - vy * sn;
-                        vy = vx * sn + vy * cs;
-                        vx = nvx;
-                        pair(p.x, p.y, p.x + vx, p.y + vy);
+                        ax2 = c.x;
+                        ay2 = c.y;
                     }
                 }
             }
-        };
-
-        if (!loop) {
-            const s = seg(at(0), at(1));
-            capFan(at(0), s, true);
-            pair(
-                at(0).x - s.nx,
-                at(0).y - s.ny,
-                at(0).x + s.nx,
-                at(0).y + s.ny,
+            if (closed || i < count - 1) {
+                const c = innerCorner(i + 1, seg, segOf(i + 1));
+                if (c) {
+                    if (c.side > 0) {
+                        bx1 = c.x;
+                        by1 = c.y;
+                    } else {
+                        bx2 = c.x;
+                        by2 = c.y;
+                    }
+                }
+            }
+            const base = this.vertices.length;
+            this.pv(ax1, ay1, color);
+            this.pv(bx1, by1, color);
+            this.pv(bx2, by2, color);
+            this.pv(ax2, ay2, color);
+            this.indices.push(
+                base,
+                base + 1,
+                base + 3,
+                base + 1,
+                base + 2,
+                base + 3,
             );
         }
 
-        const joins = loop ? n : n - 2;
-        for (let j = 0; j < joins; j++) {
-            const i = loop ? j : j + 1;
-            const pt = at(i);
-            const s1 = seg(at(i - 1), pt);
-            const s2 = seg(pt, at(i + 1));
-            const det = s1.dx * s2.dy - s1.dy * s2.dx;
-            if (Math.abs(det) / (s1.len * s2.len) < 0.05) {
-                pair(pt.x - s1.nx, pt.y - s1.ny, pt.x + s1.nx, pt.y + s1.ny);
-                if (s1.dx * s2.dx + s1.dy * s2.dy < 0)
-                    pair(
-                        pt.x + s1.nx,
-                        pt.y + s1.ny,
-                        pt.x - s1.nx,
-                        pt.y - s1.ny,
-                    );
-                continue;
-            }
-            // Intersection of the offset lines on one side: offset point
-            // plus lambda along s1. side -1 = -normal side, +1 = +normal.
-            const intersect = (side: number) => {
-                const lambda =
-                    ((side * s2.nx - side * s1.nx) * s2.dy -
-                        (side * s2.ny - side * s1.ny) * s2.dx) /
-                    det;
-                return {
-                    x: pt.x + side * s1.nx + s1.dx * lambda,
-                    y: pt.y + side * s1.ny + s1.dy * lambda,
-                };
-            };
-            if (join === "miter") {
-                const a = intersect(-1);
-                const b = intersect(1);
-                pair(a.x, a.y, b.x, b.y);
-            } else {
-                // Inner side is -normal when turning one way, +normal the
-                // other (Kaplay: det > 0 -> inner is -normal side).
-                const innerSide = det > 0 ? -1 : 1;
-                const inner = intersect(innerSide);
-                if (join === "round") {
-                    const steps = Math.max(half, 10);
-                    const angleBetween = Math.atan2(
-                        s1.nx * s2.ny - s1.ny * s2.nx,
-                        s1.nx * s2.nx + s1.ny * s2.ny,
-                    );
-                    const angle = angleBetween / steps;
-                    const cs = cos(angle);
-                    const sn = sin(angle);
-                    // Kaplay sweeps a vector of length 2*half from the
-                    // inner intersection, starting at the outer offset.
-                    let vx = -innerSide * s1.nx * 2;
-                    let vy = -innerSide * s1.ny * 2;
-                    for (let k = 0; k <= steps; k++) {
-                        if (innerSide < 0)
-                            pair(inner.x, inner.y, inner.x + vx, inner.y + vy);
-                        else pair(inner.x + vx, inner.y + vy, inner.x, inner.y);
-                        const nvx = vx * cs - vy * sn;
-                        vy = vx * sn + vy * cs;
-                        vx = nvx;
-                    }
-                } else {
-                    // bevel / none
-                    if (innerSide < 0) {
-                        pair(inner.x, inner.y, pt.x + s1.nx, pt.y + s1.ny);
-                        pair(inner.x, inner.y, pt.x + s2.nx, pt.y + s2.ny);
-                    } else {
-                        pair(pt.x - s1.nx, pt.y - s1.ny, inner.x, inner.y);
-                        pair(pt.x - s2.nx, pt.y - s2.ny, inner.x, inner.y);
+        // Uncovered disc wedge at each point.
+        for (let i = 0; i < n; i++) {
+            const p = at(i);
+            const hasPrev = closed || i > 0;
+            const hasNext = closed || i < n - 1;
+            // Wedge of directions with dot <= 0 against every neighbor
+            // direction, as an angular interval [start, start + sweep].
+            let start = 0;
+            let sweep = Math.PI * 2;
+            const clip = (q: Vec2) => {
+                // Keep angles within [a + PI/2, a + 3PI/2], a = direction
+                // to the neighbor.
+                const a = Math.atan2(q.y - p.y, q.x - p.x) + Math.PI / 2;
+                if (sweep >= Math.PI * 2) {
+                    start = a;
+                    sweep = Math.PI;
+                    return;
+                }
+                // Intersect [start, start+sweep] with [a, a+PI] modulo
+                // 2PI: try the shifts of a and keep the best overlap.
+                let bestStart = start;
+                let bestSweep = 0;
+                for (let k = -1; k <= 1; k++) {
+                    const lo = a + k * Math.PI * 2;
+                    const newStart = Math.max(start, lo);
+                    const newSweep =
+                        Math.min(start + sweep, lo + Math.PI) - newStart;
+                    if (newSweep > bestSweep) {
+                        bestStart = newStart;
+                        bestSweep = newSweep;
                     }
                 }
+                start = bestStart;
+                sweep = bestSweep;
+            };
+            if (hasPrev) clip(at(i - 1));
+            if (hasNext) clip(at(i + 1));
+            if (sweep <= 0) continue;
+            const steps = max(1, ceil((sweep / (Math.PI * 2)) * 16));
+            const center = this.pv(p.x, p.y, color);
+            for (let j = 0; j <= steps; j++) {
+                const angle = start + (sweep * j) / steps;
+                this.pv(
+                    p.x + cos(angle) * half,
+                    p.y + sin(angle) * half,
+                    color,
+                );
+                if (j > 0)
+                    this.indices.push(center, center + j, center + j + 1);
             }
-        }
-
-        if (!loop) {
-            const end = at(n - 1);
-            const s = seg(at(n - 2), end);
-            pair(end.x - s.nx, end.y - s.ny, end.x + s.nx, end.y + s.ny);
-            capFan(end, s, false);
-        }
-
-        const stripPairs = loop ? pairs : pairs - 1;
-        for (let i = 0; i < stripPairs; i++) {
-            const a = base + i * 2;
-            const b = base + ((i + 1) % pairs) * 2;
-            this.indices.push(a + 1, a, b, b, b + 1, a + 1);
         }
     }
 }

@@ -26,9 +26,9 @@ game.start(
                     opacity: 0.5,
                 });
                 drawDebugText(r, {
-                    text: this.constructor.toString(),
-                    size: 16,
-                    width: 3,
+                    text: ",!;",
+                    size: 50,
+                    width: 20,
                     opacity: 0.5,
                     pos: new Vec2(10, 10),
                 });

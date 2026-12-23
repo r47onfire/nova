@@ -48,7 +48,7 @@ import {
     RectMesh,
     ShapeMesh,
 } from "./meshes";
-import { Mesh, type LineCap, type LineJoin } from "./meshes/Mesh";
+import { Mesh } from "./meshes/Mesh";
 import { RenderModifiers } from "./RenderModifiers";
 import {
     BlendMode,
@@ -184,10 +184,6 @@ export interface DrawLineOpt extends DrawShapeOpt {
 export interface DrawLinesOpt extends DrawOpt {
     pts: Vec2[];
     width?: number;
-    /** Line join style. Default "round". */
-    join?: LineJoin;
-    /** Line cap style. Default "round". */
-    cap?: LineCap;
     /** Connect the last point back to the first. */
     closed?: boolean;
 }
@@ -866,8 +862,6 @@ export class Renderer {
         mesh.closed = opt.closed ?? false;
         mesh.width = opt.width ?? 1;
         mesh.color = opt.color;
-        mesh.join = opt.join ?? "round";
-        mesh.cap = opt.cap ?? "round";
         this.#applyMod(mesh, opt);
         if (opt.anchor) {
             Points_bbox(opt.pts, this.#bboxRect);
