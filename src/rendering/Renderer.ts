@@ -59,7 +59,7 @@ import {
 } from "./Shader";
 import { Font, SpriteID } from "./Sprite";
 import { Stencil } from "./stencil";
-import { TexRegion } from "./TexPacker";
+import { TexPacker, TexRegion } from "./TexPacker";
 import { TexFilter, Texture, TexWrapMode } from "./Texture";
 
 export interface RendererEvents {
@@ -99,6 +99,22 @@ export interface RendererOptions {
     texFilter?: TexFilter;
     /** Background color to clear to */
     background?: Color;
+    /** Texture atlas size for the sprite packer. Default 2048. */
+    texPackerSize?: number;
+    /** Padding between packed sprites, in pixels. Default 2. */
+    texPackerPadding?: number;
+}
+
+/** Options for packing a sprite image into the atlas. */
+export interface PackSpriteOpt {
+    /** Texture filter. Default the renderer's default filter. */
+    filter?: TexFilter;
+    /**
+     * Slice the image into a grid of frames, registered as `<id>/0`, `<id>/1`,
+     * ... in row-major order. The sprite id itself gets the first frame.
+     */
+    sliceX?: number;
+    sliceY?: number;
 }
 
 export enum StackKind {
@@ -237,7 +253,8 @@ export class Renderer {
      * entries here; glyphs of a font are sprites keyed `<font id>/<unicode
      * codepoint>`.
      */
-    readonly sprites: Registry<TexRegion>;
+    #sprites: Registry<TexRegion>;
+    #packer: TexPacker;
     /** Fonts, keyed `${gameId}:font`. */
     readonly fonts: Registry<Font>;
     readonly defaultVertexFormat = makeDefaultVertexFormat(
@@ -245,10 +262,17 @@ export class Renderer {
     );
     constructor(game: Nova, options: RendererOptions) {
         this.#game = game;
-        this.sprites = game.rr.createBuiltin<TexRegion>("sprite", {
+        this.#sprites = game.rr.createBuiltin<TexRegion>("sprite", {
             synced: true,
         });
         this.fonts = game.rr.createBuiltin<Font>("font", { synced: true });
+        const packerSize = options.texPackerSize ?? 2048;
+        this.#packer = new TexPacker(
+            this,
+            packerSize,
+            packerSize,
+            options.texPackerPadding ?? 2,
+        );
         this.#pixelDensity = options.pixelDensity ?? min(devicePixelRatio, 2);
         this.#scale = options.scale ?? 1;
         this.defTexFilter = options.texFilter ?? TexFilter.NEAREST;
@@ -441,6 +465,7 @@ export class Renderer {
         this.#flush();
     }
     doFrame(frameCb: () => void) {
+        this.#packer.sync();
         this.#startFrame();
         try {
             frameCb();
@@ -455,7 +480,7 @@ export class Renderer {
         if (tex === undefined) return undefined;
         return (
             this.#internalTextures[tex as InternalTexture] ??
-            this.sprites.get(tex as SpriteID)
+            this.#sprites.get(tex as SpriteID)
         );
     }
     #sameGPUTexture(
@@ -493,7 +518,7 @@ export class Renderer {
      * runs per sprite mesh per draw). Returns false if unregistered.
      */
     spriteSize(id: SpriteID, out: { w: number; h: number }): boolean {
-        const region = this.sprites.get(id);
+        const region = this.#sprites.get(id);
         if (!region) return false;
         out.w = region.w;
         out.h = region.h;
@@ -885,8 +910,50 @@ export class Renderer {
         return i;
     }
 
+    /**
+     * Pack an image into the texture atlas and register it under `id`
+     * (replacing any previous sprite with that id). With sliceX/sliceY, frames
+     * register as `<id>/0`, `<id>/1`, ... and `id` gets frame 0. Returns the
+     * registered region for `id`.
+     */
+    packSprite(
+        id: SpriteID,
+        img: ImageBitmap | HTMLCanvasElement | HTMLImageElement,
+        opt: PackSpriteOpt = {},
+    ): TexRegion {
+        const filter = opt.filter ?? this.defTexFilter;
+        const sliceX = opt.sliceX ?? 1;
+        const sliceY = opt.sliceY ?? 1;
+        let region: TexRegion;
+        if (sliceX === 1 && sliceY === 1) {
+            region = this.#packer.add(img, filter);
+        } else {
+            const frames: Quad[] = [];
+            for (let y = 0; y < sliceY; y++)
+                for (let x = 0; x < sliceX; x++)
+                    frames.push(
+                        new Quad(
+                            x / sliceX,
+                            y / sliceY,
+                            1 / sliceX,
+                            1 / sliceY,
+                        ),
+                    );
+            const regions = this.#packer.addPrepacked(img, filter, frames);
+            for (let i = 0; i < regions.length; i++) {
+                const frameId = `${id}/${i}` as SpriteID;
+                this.#sprites.remove(frameId);
+                this.#sprites.register(frameId, regions[i]!);
+            }
+            region = regions[0]!;
+        }
+        this.#sprites.remove(id);
+        this.#sprites.register(id, region);
+        return region;
+    }
+
     drawSprite(opt: DrawSpriteOpt) {
-        const sprite = this.sprites.get(opt.sprite);
+        const sprite = this.#sprites.get(opt.sprite);
         if (!sprite) return;
         const w = opt.width ?? sprite.w;
         const h = opt.height ?? sprite.h;

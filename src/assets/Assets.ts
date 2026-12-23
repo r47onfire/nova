@@ -3,7 +3,7 @@ import type { Screen } from "../app/Screen";
 import type { Id } from "../registry/Id";
 import { Holder, Registry } from "../registry";
 import { Font, SpriteID } from "../rendering/Sprite";
-import { Renderer } from "../rendering/Renderer";
+import { PackSpriteOpt, Renderer } from "../rendering/Renderer";
 
 export type AssetID = Id<"nova:asset">;
 
@@ -59,6 +59,7 @@ export class Asset<K extends AssetKind = AssetKind> {
 export type AssetLoader<K extends AssetKind> = (
     game: Nova,
     renderer: Renderer,
+    id: AssetID,
     src: URL,
     options?: unknown,
 ) => Promise<AssetKinds[K]>;
@@ -80,19 +81,34 @@ export class Assets {
         private screen: Screen,
     ) {
         this.registry = screen.rr.getBuiltin<Asset>("asset", { synced: true });
-        this.defineLoader("image", async (_game, _renderer, src) => {
+        this.defineLoader("image", async (_game, _renderer, _id, src) => {
             const response = await fetch(src);
             if (!response.ok)
                 throw new Error(`load ${src}: ${response.status}`);
             return createImageBitmap(await response.blob());
         });
-        this.defineLoader("text", async (_game, _renderer, src) => {
+        this.defineLoader("text", async (_game, _renderer, _id, src) => {
             const response = await fetch(src);
             if (!response.ok)
                 throw new Error(`load ${src}: ${response.status}`);
             return response.text();
         });
-        // TODO: texture packer and sound system items
+        this.defineLoader(
+            "sprite",
+            async (_game, renderer, id, src, options) => {
+                const response = await fetch(src);
+                if (!response.ok)
+                    throw new Error(`load ${src}: ${response.status}`);
+                const bitmap = await createImageBitmap(await response.blob());
+                renderer.packSprite(
+                    id as SpriteID,
+                    bitmap,
+                    options as PackSpriteOpt | undefined,
+                );
+                return id as SpriteID;
+            },
+        );
+        // TODO: sound system items
     }
 
     /** Base URL relative srcs resolve against (Kaplay's loadRoot). */
@@ -117,13 +133,22 @@ export class Assets {
             id,
             kind,
             url,
-            () => loader(this.game, this.renderer, url, options),
+            () => loader(this.game, this.renderer, id, url, options),
             () => this.game.emit("loaded", undefined),
             (error) => this.game.emit("loaderror", [id, error]),
         );
         this.registry.remove(id);
         this.registry.register(id, asset as Asset);
         return asset.promise;
+    }
+
+    /** Load a sprite image, pack it into the atlas, register under `id`. */
+    loadSprite(
+        id: SpriteID,
+        src: string | URL,
+        options: PackSpriteOpt = {},
+    ): Promise<SpriteID> {
+        return this.load(id as AssetID, "sprite", src, options);
     }
 
     get<K extends AssetKind>(id: AssetID): Asset<K> | undefined {

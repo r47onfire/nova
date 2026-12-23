@@ -1,10 +1,4 @@
-import Nova, {
-    Color,
-    drawDebugText,
-    Screen,
-    Vec2,
-    WHITE
-} from "../src";
+import Nova, { Color, drawDebugText, Screen, Vec2, WHITE } from "../src";
 
 const testText = [
     "!\"#$%&'()*+,-./0123456789:;<=>?@",

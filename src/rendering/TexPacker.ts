@@ -206,18 +206,18 @@ class FilterTexPacker {
         height: number,
         padding: number,
     ) {
-        this.#newTexture();
         this.#packer = packer;
         this.#filter = filter;
         this.#gfx = gfx;
         this.#width = width;
         this.#height = height;
         this.#padding = padding;
+        this.#newTexture();
     }
 
     #dirty = false;
     #newTexture(): TexMap {
-        this._sync();
+        this.sync();
         const el = document.createElement("canvas");
         el.width = this.#width;
         el.height = this.#height;
@@ -230,7 +230,7 @@ class FilterTexPacker {
         this.#tex2Map.set(tex, (this.#curMap = new TexMap(tex, el, ctx)));
         return this.#curMap;
     }
-    _sync() {
+    sync() {
         if (this.#dirty) {
             this.#curMap.tex.update(this.#curMap.el);
             this.#dirty = false;
@@ -374,13 +374,13 @@ class FilterTexPacker {
             ),
         );
     }
-    _free() {
+    free() {
         this._textures.forEach((tex) => tex.free());
         this.#big.forEach((f) => f.tex.free());
         this.#used.clear();
         this.#big = [];
     }
-    _remove(packerId: number) {
+    remove(packerId: number) {
         const node = this.#used.get(packerId);
 
         if (!node) {
@@ -426,28 +426,32 @@ class FilterTexPacker {
 }
 
 export class TexPacker {
-    _packers: Partial<Record<TexFilter, FilterTexPacker>> = {};
-    _last = 0;
-    _idsToPackers: Record<number, FilterTexPacker> = {};
-    constructor(
-        private _gfx: Renderer,
-        private _w: number,
-        private _h: number,
-        private _pad: number,
-    ) {}
+    packers: Partial<Record<TexFilter, FilterTexPacker>> = {};
+    last = 0;
+    idsToPackers: Record<number, FilterTexPacker> = {};
+    #gfx: Renderer;
+    #width: number;
+    #height: number;
+    #padding: number;
+    constructor(gfx: Renderer, width: number, height: number, padding: number) {
+        this.#gfx = gfx;
+        this.#width = width;
+        this.#height = height;
+        this.#padding = padding;
+    }
     getPacker(filter: TexFilter): FilterTexPacker {
-        return (this._packers[filter] ??= new FilterTexPacker(
+        return (this.packers[filter] ??= new FilterTexPacker(
             this,
             filter,
-            this._gfx,
-            this._w,
-            this._h,
-            this._pad,
+            this.#gfx,
+            this.#width,
+            this.#height,
+            this.#padding,
         ));
     }
     _saveRegion(packer: FilterTexPacker, tex: Texture, quad: Quad): TexRegion {
-        const id = this._last++;
-        this._idsToPackers[id] = packer;
+        const id = this.last++;
+        this.idsToPackers[id] = packer;
         return new TexRegion(tex, quad, id);
     }
     add(img: ImageSource, filter: TexFilter, chopQuad?: Quad): TexRegion {
@@ -464,15 +468,15 @@ export class TexPacker {
     addSingle(img: ImageSource, filter: TexFilter): TexRegion {
         return this.getPacker(filter).addSingle(img);
     }
-    syncIfPending() {
-        values(this._packers).forEach((p) => p!._sync());
+    sync() {
+        values(this.packers).forEach((p) => p!.sync());
     }
     remove(id: number) {
-        this._idsToPackers[id]?._remove(id);
-        delete this._idsToPackers[id];
+        this.idsToPackers[id]?.remove(id);
+        delete this.idsToPackers[id];
     }
     free() {
-        values(this._packers).forEach((p) => p!._free());
-        this._packers = {};
+        values(this.packers).forEach((p) => p!.free());
+        this.packers = {};
     }
 }
