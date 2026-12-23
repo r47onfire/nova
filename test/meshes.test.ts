@@ -10,6 +10,7 @@ import {
 } from "@r47onfire/game-math";
 import { describe, expect, test } from "bun:test";
 import { parseId } from "../src/registry/Id";
+import { parseBBCodeText } from "../src/rendering/bbcode";
 import {
     CircleMesh,
     EllipseMesh,
@@ -48,7 +49,7 @@ describe("shape meshes", () => {
         mesh.fill = false;
         mesh.outline = { width: 2, color: new Color(255, 0, 0) };
         mesh.update();
-        // Outline only: 4 segments + 4 disc joints, all red.
+        // Outline only: 4 segments + 4 disc joints, all RED.
         expect(mesh.indices.length).toBeGreaterThan(0);
         for (const v of mesh.vertices as { r?: number }[])
             expect(v.r).toBe(255);
@@ -137,7 +138,7 @@ describe("SpriteMesh", () => {
             },
         } as never;
 
-        // Fresh mesh and unregistered sprite both draw nothing.
+        // Fresh mesh and unregisteRED sprite both draw nothing.
         expect(mesh.indices.length).toBe(0);
         mesh.update(renderer);
         expect(mesh.indices.length).toBe(0);
@@ -211,5 +212,22 @@ describe("zero-length lines", () => {
             mesh.update();
             expect(triangleAreaSum(mesh)).toBeCloseTo(oneDisc, 1);
         }
+    });
+});
+
+describe("bbcode", () => {
+    test("parses tags, params, nesting and escapes", async () => {
+        const info = parseBBCodeText("a[RED]b[big=2]c[/big]d[/RED]e\\[f");
+        expect(info.text).toBe("abcde[f");
+        expect(info.styleMap[1]).toEqual([["RED", undefined]]);
+        expect(info.styleMap[2]).toEqual([
+            ["RED", undefined],
+            ["big", "2"],
+        ]);
+        expect(info.styleMap[3]).toEqual([["RED", undefined]]);
+        expect(info.styleMap[4]).toBeUndefined();
+        expect(() => parseBBCodeText("[RED]x")).toThrow("unclosed");
+        expect(() => parseBBCodeText("[/RED]")).toThrow("stray");
+        expect(() => parseBBCodeText("[a]x[/b]")).toThrow("mismatched");
     });
 });
