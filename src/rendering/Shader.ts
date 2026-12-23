@@ -140,9 +140,10 @@ export class Shader<T extends VertexFormat<any>> {
         for (let i = 0; i < vFmt.length; i++) {
             // For VAO
             const { attr, fields } = vFmt[i]!;
-            gl.enableVertexAttribArray(gl.getAttribLocation(prog, attr));
+            const loc = gl.getAttribLocation(prog, attr);
+            gl.enableVertexAttribArray(loc);
             gl.vertexAttribPointer(
-                i,
+                loc,
                 fields.length,
                 FLOAT,
                 false,
@@ -150,8 +151,6 @@ export class Shader<T extends VertexFormat<any>> {
                 offset * 4,
             ); // * 4 because WebGL stride is in bytes, not floats
             offset += fields.length;
-            // For shader
-            gl.bindAttribLocation(prog, i, attr);
         }
 
         this.#renderer.pop(StackKind.VAO);
