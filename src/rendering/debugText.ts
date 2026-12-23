@@ -87,13 +87,13 @@ export function drawDebugText(renderer: Renderer, opt: DrawDebugTextOpt): void {
             // Fresh points per stroke: the renderer batches meshes by
             // reference, so reused scratch points would mutate queued
             // strokes before they draw.
-            const pts = stroke.map(
-                (p) => new Vec2(cx + p.x * scale, cy + p.y * scale),
-            );
             renderer.drawLines({
                 ...rest,
-                pts,
+                pts: stroke.map(
+                    (p) => new Vec2(cx + p.x * scale, cy + p.y * scale),
+                ),
                 width: opt.width ?? 1,
+                join: "none",
             });
         }
         cx += g.advance * scale;

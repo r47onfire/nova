@@ -36,7 +36,6 @@ import { Registry } from "../registry";
 import { deepEqual } from "../utils";
 import { DefaultVertex, makeDefaultVertexFormat } from "./defaultVertexFormat";
 import { FrameBuffer } from "./FrameBuffer";
-import { TexRegion } from "./TexPacker";
 import {
     CircleMesh,
     EllipseMesh,
@@ -49,7 +48,7 @@ import {
     RectMesh,
     ShapeMesh,
 } from "./meshes";
-import { Mesh } from "./meshes/Mesh";
+import { Mesh, type LineCap, type LineJoin } from "./meshes/Mesh";
 import { RenderModifiers } from "./RenderModifiers";
 import {
     BlendMode,
@@ -60,6 +59,7 @@ import {
 } from "./Shader";
 import { Font, SpriteID } from "./Sprite";
 import { Stencil } from "./stencil";
+import { TexRegion } from "./TexPacker";
 import { TexFilter, Texture, TexWrapMode } from "./Texture";
 
 export interface RendererEvents {
@@ -184,6 +184,10 @@ export interface DrawLineOpt extends DrawShapeOpt {
 export interface DrawLinesOpt extends DrawOpt {
     pts: Vec2[];
     width?: number;
+    /** Line join style. Default "round". */
+    join?: LineJoin;
+    /** Line cap style. Default "round". */
+    cap?: LineCap;
     /** Connect the last point back to the first. */
     closed?: boolean;
 }
@@ -862,6 +866,8 @@ export class Renderer {
         mesh.closed = opt.closed ?? false;
         mesh.width = opt.width ?? 1;
         mesh.color = opt.color;
+        mesh.join = opt.join ?? "round";
+        mesh.cap = opt.cap ?? "round";
         this.#applyMod(mesh, opt);
         if (opt.anchor) {
             Points_bbox(opt.pts, this.#bboxRect);

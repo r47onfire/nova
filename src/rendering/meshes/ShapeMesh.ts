@@ -2,11 +2,13 @@ import { Color, Shape, Vec2 } from "@r47onfire/game-math";
 import { StringMatrix } from "../../utils/types";
 import { RenderModifiers } from "../RenderModifiers";
 import { VertexFormat } from "../vertex";
+import type { LineJoin } from "./Mesh";
 import { PolylineMesh } from "./PolylineMesh";
 
 export interface OutlineOpt {
     width: number;
     color?: Color;
+    join?: LineJoin;
 }
 
 /**
@@ -61,6 +63,7 @@ export abstract class ShapeMesh<
                     true,
                     this.outline?.width ?? 1,
                     this.outline?.color ?? this.color,
+                    this.outline?.join ?? "round",
                 );
         }
     }

@@ -17,19 +17,19 @@ game.start(
                     width: 100,
                     height: 100,
                     color: new Color(255, 0, 0),
-                    opacity: 0.1,
+                    opacity: 0.5,
                 });
                 r.drawCircle({
                     pos: new Vec2(450, 650),
                     radius: 50,
                     color: new Color(0, 255, 0),
-                    opacity: 0.1,
+                    opacity: 0.5,
                 });
                 drawDebugText(r, {
                     text: this.constructor.toString(),
                     size: 16,
-                    width: 2,
-                    opacity: 0.1,
+                    width: 3,
+                    opacity: 0.5,
                     pos: new Vec2(10, 10),
                 });
             });

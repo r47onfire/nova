@@ -49,7 +49,7 @@ describe("shape meshes", () => {
         mesh.fill = false;
         mesh.outline = { width: 2, color: new Color(255, 0, 0) };
         mesh.update();
-        // Outline only: 4 segments + 4 disc joints, all RED.
+        // Outline only: closed strip around the rect, all RED.
         expect(mesh.indices.length).toBeGreaterThan(0);
         for (const v of mesh.vertices as { r?: number }[])
             expect(v.r).toBe(255);
@@ -100,8 +100,8 @@ describe("shape meshes", () => {
         );
         mesh.width = 4;
         mesh.update();
-        // Quad plus a round cap disc at each end (octagon, r=2).
-        expect(triangleAreaSum(mesh)).toBeCloseTo(400 + 2 * 11.31, 1);
+        // Quad plus a round cap semicircle at each end (r=2).
+        expect(triangleAreaSum(mesh)).toBeCloseTo(413.6, 1);
     });
 
     test("PointMesh draws a disc", () => {
@@ -119,9 +119,35 @@ describe("shape meshes", () => {
             new Vec2(100, 100),
         ]);
         mesh.width = 2;
+        mesh.cap = "butt";
         mesh.update();
-        // Two 100x2 segment quads plus the joint disc.
-        expect(triangleAreaSum(mesh)).toBeGreaterThan(400);
+        // Two 100x2 segments, no overlap at the joint (the old disc
+        // joints double-drew translucent lines): Kaplay's round join
+        // sweeps from the inner intersection, area just under 400.
+        expect(triangleAreaSum(mesh)).toBeCloseTo(399.13, 1);
+
+        mesh.join = "bevel";
+        mesh.update();
+        expect(triangleAreaSum(mesh)).toBeCloseTo(399.5, 1);
+
+        mesh.join = "miter";
+        mesh.update();
+        expect(triangleAreaSum(mesh)).toBeCloseTo(400, 1);
+    });
+
+    test("PolylineMesh caps", () => {
+        const mesh = new PolylineMesh(FORMAT, [
+            new Vec2(0, 0),
+            new Vec2(100, 0),
+        ]);
+        mesh.width = 2;
+        mesh.cap = "butt";
+        mesh.update();
+        expect(triangleAreaSum(mesh)).toBeCloseTo(200, 1);
+
+        mesh.cap = "square";
+        mesh.update();
+        expect(triangleAreaSum(mesh)).toBeCloseTo(204, 1);
     });
 });
 
