@@ -123,9 +123,8 @@ const GLYPHS: Record<string, Vec2[][]> = Object.fromEntries(
 
 */
 
-// KiCad newstroke font data (ASCII), Hershey encoding: first two chars
-// are left/right bearings, then coordinate pairs offset from "R", " R"
-// is pen-up. Adapted from kicad_newstroke_font (upstream KiCad).
+// Newstroke font (http://vovanium.ru/sledy/newstroke/en)
+// extraced from KiCad. ASCII only.
 const NEWSTROKE: string[] = [
     "JZ",
     "MWRYSZR[QZRYR[ RRSQGRFSGRSRF",
