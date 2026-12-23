@@ -1,0 +1,34 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/r47onfire/nova/blob/main/src/rendering/hershey-font.schema.json",
+    "title": "Nova Hershey vector font",
+    "description": "Single-stroke vector font. Glyph strings are Hershey format: first two characters are the left and right bearings, then coordinate pairs, each character encoding a value offset from 'R' (82). Strokes are separated by ' R'. Coordinates are y-down.",
+    "type": "object",
+    "required": ["name", "capHeight", "baseline", "lineHeight", "chars"],
+    "additionalProperties": false,
+    "properties": {
+        "$schema": { "type": "string" },
+        "$comment": { "type": "string" },
+        "name": { "type": "string", "description": "Font name." },
+        "capHeight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Cap top to baseline, in font units. Text size is specified as cap height in pixels, so scale = size / capHeight."
+        },
+        "baseline": {
+            "type": "number",
+            "description": "Y coordinate of the baseline in font units (y-down; cap top is baseline - capHeight)."
+        },
+        "lineHeight": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Newline advance in font units."
+        },
+        "chars": {
+            "type": "object",
+            "description": "Map from character to Hershey glyph string.",
+            "propertyNames": { "minLength": 1, "maxLength": 1 },
+            "additionalProperties": { "type": "string", "minLength": 2 }
+        }
+    }
+}

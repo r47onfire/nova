@@ -24,8 +24,7 @@ game.start(
                     color: new Color(0, 255, 0),
                 });
                 drawDebugText(r, {
-                    text: testText,
-                    width: 2,
+                    text: 'print("Hello, World")',
                     pos: new Vec2(10, 10),
                 });
             });

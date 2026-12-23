@@ -4,6 +4,7 @@ import SULFATE from "./sulfate_ascii.json";
 import type { DrawOpt, Renderer } from "./Renderer";
 
 const FONT = SULFATE;
+const CAP_TOP = FONT.baseline - FONT.capHeight;
 
 interface Glyph {
     advance: number;
@@ -13,7 +14,8 @@ const glyphCache = new Map<string, Glyph>();
 function glyph(ch: string): Glyph {
     let result = glyphCache.get(ch);
     if (!result) {
-        const data = FONT[ch as keyof typeof FONT] ?? FONT["?"];
+        const data =
+            FONT.chars[ch as keyof typeof FONT.chars] ?? FONT.chars["?"];
         const left = data.charCodeAt(0) - 82;
         const right = data.charCodeAt(1) - 82;
         result = {
@@ -28,7 +30,7 @@ function glyph(ch: string): Glyph {
                         pts.push(
                             new Vec2(
                                 stroke.charCodeAt(i) - 82 - left,
-                                stroke.charCodeAt(i + 1) - 82 + 12,
+                                stroke.charCodeAt(i + 1) - 82 - CAP_TOP,
                             ),
                         );
                     return pts;
@@ -51,7 +53,7 @@ export interface DrawDebugTextOpt extends DrawOpt {
 export function debugTextWidth(text: string, size = 12): number {
     let width = 0;
     for (const ch of text) width += glyph(ch).advance;
-    return width * (size / 21);
+    return width * (size / FONT.capHeight);
 }
 
 /**
@@ -69,7 +71,7 @@ export function drawDebugChar(
 
 export function drawDebugText(renderer: Renderer, opt: DrawDebugTextOpt): void {
     const size = opt.size ?? 12;
-    const scale = size / 21;
+    const scale = size / FONT.capHeight;
 
     let cx = 0;
     let cy = 0;
@@ -77,7 +79,7 @@ export function drawDebugText(renderer: Renderer, opt: DrawDebugTextOpt): void {
     for (const ch of opt.text) {
         if (ch === "\n") {
             cx = 0;
-            cy += 28 * scale;
+            cy += FONT.lineHeight * scale;
             continue;
         }
         const g = glyph(ch);
