@@ -16,7 +16,7 @@ const GLYPHS: Record<string, Vec2[][]> = Object.fromEntries(
         "#": "303i;909i;06c6;0ccc",
         $: "606i;b391311316389abcbf9h3h1f",
         "%": "1ib0;0060660600;6cccci6i6c",
-        "&": "ci4a365281a3963c3f6i9hcd",
+        "&": "ci5b476392b4a74d4g7iagcd",
         "'": "6066",
         "(": "90363c9i",
         ")": "30969c3i",
