@@ -127,104 +127,107 @@ const GLYPHS: Record<string, Vec2[][]> = Object.fromEntries(
 // are left/right bearings, then coordinate pairs offset from "R", " R"
 // is pen-up. Adapted from kicad_newstroke_font (upstream KiCad).
 const NEWSTROKE: string[] = [
-        "JZ",
-        "MWRYSZR[QZRYR[ RRSQGRFSGRSRF",
-        "JZNFNJ RVFVJ",
-        "H]LM[M RRDL_ RYVJV RS_YD",
-        "H\\\\LZO[T[VZWYXWXUWSVRTQPPNOMNLLLJMHNGPFUFXG RRCR^",
-        "F^J[ZF RMFOGPIOKMLKKJIKGMF RYZZXYVWUUVTXUZW[YZ",
-        "E_[[Z[XZUWPQNNMKMINGPFQFSGTITJSLRMLQKRJTJWKYLZN[Q[SZTYWUXRXP",
-        "MWSFQJ",
-        "KYVcUbS_R]QZPUPQQLRISGUDVC",
-        "KYNcObQ_R]SZTUTQSLRIQGODNC",
-        "JZRFRK RMIRKWI ROORKUO",
-        "E_JSZS RR[RK",
-        "MWSZS[R]Q^",
-        "E_JSZS",
-        "MWRYSZR[QZRYR[",
-        "G][EI`",
-        "H\\\\QFSFUGVHWJXNXSWWVYUZS[Q[OZNYMWLSLNMJNHOGQF",
-        "H\\\\X[L[ RR[RFPINKLL",
-        "H\\\\LHMGOFTFVGWHXJXLWOK[X[",
-        "H\\\\KFXFQNTNVOWPXRXWWYVZT[N[LZKY",
-        "H\\\\VMV[ RQELTYT",
-        "H\\\\WFMFLPMOONTNVOWPXRXWWYVZT[O[MZLY",
-        "H\\\\VFRFPGOHMKLOLWMYNZP[T[VZWYXWXRWPVOTNPNNOMPLR",
-        "H\\\\KFYFP[",
-        "H\\\\PONNMMLKLJMHNGPFTFVGWHXJXKWMVNTOPONPMQLSLWMYNZP[T[VZWYXWXSWQVPTO",
-        "H\\\\N[R[TZUYWVXRXJWHVGTFPFNGMHLJLOMQNRPSTSVRWQXO",
-        "MWRYSZR[QZRYR[ RRNSORPQORNRP",
-        "MWSZS[R]Q^ RRNSORPQORNRP",
-        "E_ZMJSZY",
-        "E_JPZP RZVJV",
-        "E_JMZSJY",
-        "I[QYRZQ[PZQYQ[ RMGOFTFVGWIWKVMUNSORPQRQS",
-        "D_VQUPSOQOOPNQMSMUNWOXQYSYUXVW RVOVWWXXXZW[U[PYMVKRJNKKMIPHTIXK[N]R^V]Y[",
-        "I[MUWU RK[RFY[",
-        "G\\\\SPVQWRXTXWWYVZT[L[LFSFUGVHWJWLVNUOSPLP",
-        "F[WYVZS[Q[NZLXKVJRJOKKLINGQFSFVGWH",
-        "G\\\\L[LFQFTGVIWKXOXRWVVXTZQ[L[",
-        "H[MPTP RW[M[MFWF",
-        "HZTPMP RM[MFWF",
-        "F[VGTFQFNGLIKKJOJRKVLXNZQ[S[VZWYWRSR",
-        "G]L[LF RLPXP RX[XF",
-        "MWR[RF",
-        "JZUFUUTXRZO[M[",
-        "G\\\\L[LF RX[OO RXFLR",
-        "HYW[M[MF",
-        "F^K[KFRUYFY[",
-        "G]L[LFX[XF",
-        "G]PFTFVGXIYMYTXXVZT[P[NZLXKTKMLINGPF",
-        "G\\\\L[LFTFVGWHXJXMWOVPTQLQ",
-        "G]Z]X\\\\VZSWQVOV RP[NZLXKTKMLINGPFTFVGXIYMYTXXVZT[P[",
-        "G\\\\X[QQ RL[LFTFVGWHXJXMWOVPTQLQ",
-        "H\\\\LZO[T[VZWYXWXUWSVRTQPPNOMNLLLJMHNGPFUFXG",
-        "JZLFXF RR[RF",
-        "G]LFLWMYNZP[T[VZWYXWXF",
-        "I[KFR[YF",
-        "F^IFN[RLV[[F",
-        "H\\\\KFY[ RYFK[",
-        "I[RQR[ RKFRQYF",
-        "H\\\\KFYFK[Y[",
-        "KYVbQbQDVD",
-        "KYID[_",
-        "KYNbSbSDND",
-        "LXNHREVH",
-        "JZJ]Z]",
-        "NVPESH",
-        "I\\\\W[WPVNTMPMNN RWZU[P[NZMXMVNTPSUSWR",
-        "H[M[MF RMNOMSMUNVOWQWWVYUZS[O[MZ",
-        "HZVZT[P[NZMYLWLQMONNPMTMVN",
-        "I\\\\W[WF RWZU[Q[OZNYMWMQNOONQMUMWN",
-        "I[VZT[P[NZMXMPNNPMTMVNWPWRMT",
-        "MYOMWM RR[RISGUFWF",
-        "I\\\\WMW^V`UaSbPbNa RWZU[Q[OZNYMWMQNOONQMUMWN",
-        "H[M[MF RV[VPUNSMPMNNMO",
-        "MWR[RM RRFQGRHSGRFRH",
-        "MWRMR_QaObNb RRFQGRHSGRFRH",
-        "IZN[NF RPSV[ RVMNU",
-        "MXU[SZRXRF",
-        "D`I[IM RIOJNLMOMQNRPR[ RRPSNUMXMZN[P[[",
-        "I\\\\NMN[ RNOONQMTMVNWPW[",
-        "H[P[NZMYLWLQMONNPMSMUNVOWQWWVYUZS[P[",
-        "H[MMMb RMNOMSMUNVOWQWWVYUZS[O[MZ",
-        "I\\\\WMWb RWZU[Q[OZNYMWMQNOONQMUMWN",
-        "KXP[PM RPQQORNTMVM",
-        "J[NZP[T[VZWXWWVUTTQTOSNQNPONQMTMVN",
-        "MYOMWM RRFRXSZU[W[",
-        "H[VMV[ RMMMXNZP[S[UZVY",
-        "JZMMR[WM",
-        "G]JMN[RQV[ZM",
-        "IZL[WM RLMW[",
-        "JZMMR[ RWMR[P`OaMb",
-        "IZLMWML[W[",
-        "KYVcUcSbR`RVQTOSQRRPRFSDUCVC",
-        "H\\\\RbRD",
-        "KYNcOcQbR`RVSTUSSRRPRFQDOCNC",
-        "KZMSNRPQTSVRWQ",
+    "JZ",
+    "MWRYSZR[QZRYR[ RRSQGRFSGRSRF",
+    "JZNFNJ RVFVJ",
+    "H]LM[M RRDL_ RYVJV RS_YD",
+    "H\\LZO[T[VZWYXWXUWSVRTQPPNOMNLLLJMHNGPFUFXG RRCR^",
+    "F^J[ZF RMFOGPIOKMLKKJIKGMF RYZZXYVWUUVTXUZW[YZ",
+    "E_[[Z[XZUWPQNNMKMINGPFQFSGTITJSLRMLQKRJTJWKYLZN[Q[SZTYWUXRXP",
+    "MWSFQJ",
+    "KYVcUbS_R]QZPUPQQLRISGUDVC",
+    "KYNcObQ_R]SZTUTQSLRIQGODNC",
+    "JZRFRK RMIRKWI ROORKUO",
+    "E_JSZS RR[RK",
+    "MWSZS[R]Q^",
+    "E_JSZS",
+    "MWRYSZR[QZRYR[",
+    "G][EI`",
+    "H\\QFSFUGVHWJXNXSWWVYUZS[Q[OZNYMWLSLNMJNHOGQF",
+    "H\\X[L[ RR[RFPINKLL",
+    "H\\LHMGOFTFVGWHXJXLWOK[X[",
+    "H\\KFXFQNTNVOWPXRXWWYVZT[N[LZKY",
+    "H\\VMV[ RQELTYT",
+    "H\\WFMFLPMOONTNVOWPXRXWWYVZT[O[MZLY",
+    "H\\VFRFPGOHMKLOLWMYNZP[T[VZWYXWXRWPVOTNPNNOMPLR",
+    "H\\KFYFP[",
+    "H\\PONNMMLKLJMHNGPFTFVGWHXJXKWMVNTOPONPMQLSLWMYNZP[T[VZWYXWXSWQVPTO",
+    "H\\N[R[TZUYWVXRXJWHVGTFPFNGMHLJLOMQNRPSTSVRWQXO",
+    "MWRYSZR[QZRYR[ RRNSORPQORNRP",
+    "MWSZS[R]Q^ RRNSORPQORNRP",
+    "E_ZMJSZY",
+    "E_JPZP RZVJV",
+    "E_JMZSJY",
+    "I[QYRZQ[PZQYQ[ RMGOFTFVGWIWKVMUNSORPQRQS",
+    "D_VQUPSOQOOPNQMSMUNWOXQYSYUXVW RVOVWWXXXZW[U[PYMVKRJNKKMIPHTIXK[N]R^V]Y[",
+    "I[MUWU RK[RFY[",
+    "G\\SPVQWRXTXWWYVZT[L[LFSFUGVHWJWLVNUOSPLP",
+    "F[WYVZS[Q[NZLXKVJRJOKKLINGQFSFVGWH",
+    "G\\L[LFQFTGVIWKXOXRWVVXTZQ[L[",
+    "H[MPTP RW[M[MFWF",
+    "HZTPMP RM[MFWF",
+    "F[VGTFQFNGLIKKJOJRKVLXNZQ[S[VZWYWRSR",
+    "G]L[LF RLPXP RX[XF",
+    "MWR[RF",
+    "JZUFUUTXRZO[M[",
+    "G\\L[LF RX[OO RXFLR",
+    "HYW[M[MF",
+    "F^K[KFRUYFY[",
+    "G]L[LFX[XF",
+    "G]PFTFVGXIYMYTXXVZT[P[NZLXKTKMLINGPF",
+    "G\\L[LFTFVGWHXJXMWOVPTQLQ",
+    "G]Z]X\\VZSWQVOV RP[NZLXKTKMLINGPFTFVGXIYMYTXXVZT[P[",
+    "G\\X[QQ RL[LFTFVGWHXJXMWOVPTQLQ",
+    "H\\LZO[T[VZWYXWXUWSVRTQPPNOMNLLLJMHNGPFUFXG",
+    "JZLFXF RR[RF",
+    "G]LFLWMYNZP[T[VZWYXWXF",
+    "I[KFR[YF",
+    "F^IFN[RLV[[F",
+    "H\\KFY[ RYFK[",
+    "I[RQR[ RKFRQYF",
+    "H\\KFYFK[Y[",
+    "KYVbQbQDVD",
+    "KYID[_",
+    "KYNbSbSDND",
+    "LXNHREVH",
+    "JZJ]Z]",
+    "NVPESH",
+    "I\\W[WPVNTMPMNN RWZU[P[NZMXMVNTPSUSWR",
+    "H[M[MF RMNOMSMUNVOWQWWVYUZS[O[MZ",
+    "HZVZT[P[NZMYLWLQMONNPMTMVN",
+    "I\\W[WF RWZU[Q[OZNYMWMQNOONQMUMWN",
+    "I[VZT[P[NZMXMPNNPMTMVNWPWRMT",
+    "MYOMWM RR[RISGUFWF",
+    "I\\WMW^V`UaSbPbNa RWZU[Q[OZNYMWMQNOONQMUMWN",
+    "H[M[MF RV[VPUNSMPMNNMO",
+    "MWR[RM RRFQGRHSGRFRH",
+    "MWRMR_QaObNb RRFQGRHSGRFRH",
+    "IZN[NF RPSV[ RVMNU",
+    "MXU[SZRXRF",
+    "D`I[IM RIOJNLMOMQNRPR[ RRPSNUMXMZN[P[[",
+    "I\\NMN[ RNOONQMTMVNWPW[",
+    "H[P[NZMYLWLQMONNPMSMUNVOWQWWVYUZS[P[",
+    "H[MMMb RMNOMSMUNVOWQWWVYUZS[O[MZ",
+    "I\\WMWb RWZU[Q[OZNYMWMQNOONQMUMWN",
+    "KXP[PM RPQQORNTMVM",
+    "J[NZP[T[VZWXWWVUTTQTOSNQNPONQMTMVN",
+    "MYOMWM RRFRXSZU[W[",
+    "H[VMV[ RMMMXNZP[S[UZVY",
+    "JZMMR[WM",
+    "G]JMN[RQV[ZM",
+    "IZL[WM RLMW[",
+    "JZMMR[ RWMR[P`OaMb",
+    "IZLMWML[W[",
+    "KYVcUcSbR`RVQTOSQRRPRFSDUCVC",
+    "H\\RbRD",
+    "KYNcOcQbR`RVSTUSSRRPRFQDOCNC",
+    "KZMSNRPQTSVRWQ",
 ];
 
-interface Glyph { advance: number; strokes: Vec2[][] }
+interface Glyph {
+    advance: number;
+    strokes: Vec2[][];
+}
 const glyphCache = new Map<string, Glyph>();
 function glyph(ch: string): Glyph {
     let result = glyphCache.get(ch);
@@ -235,15 +238,21 @@ function glyph(ch: string): Glyph {
         const right = data.charCodeAt(1) - 82;
         result = {
             advance: right - left,
-            strokes: data.slice(2).split(" R").filter(Boolean).map((stroke) => {
-                const pts: Vec2[] = [];
-                for (let i = 0; i + 1 < stroke.length; i += 2)
-                    pts.push(new Vec2(
-                        stroke.charCodeAt(i) - 82 - left,
-                        stroke.charCodeAt(i + 1) - 82 + 12,
-                    ));
-                return pts;
-            }),
+            strokes: data
+                .slice(2)
+                .split(" R")
+                .filter(Boolean)
+                .map((stroke) => {
+                    const pts: Vec2[] = [];
+                    for (let i = 0; i + 1 < stroke.length; i += 2)
+                        pts.push(
+                            new Vec2(
+                                stroke.charCodeAt(i) - 82 - left,
+                                stroke.charCodeAt(i + 1) - 82 + 12,
+                            ),
+                        );
+                    return pts;
+                }),
         };
         glyphCache.set(ch, result);
     }
@@ -257,8 +266,6 @@ export interface DrawDebugTextOpt extends DrawOpt {
     /** Line width. Default 1. */
     width?: number;
 }
-
-const scratch: Vec2[] = [];
 
 /** Width in pixels of debug text at a cap height. */
 export function debugTextWidth(text: string, size = 12): number {
@@ -283,7 +290,7 @@ export function drawDebugChar(
 export function drawDebugText(renderer: Renderer, opt: DrawDebugTextOpt): void {
     const size = opt.size ?? 12;
     const scale = size / 21;
-    
+
     let cx = 0;
     let cy = 0;
     for (const ch of opt.text) {
@@ -294,17 +301,16 @@ export function drawDebugText(renderer: Renderer, opt: DrawDebugTextOpt): void {
         }
         const g = glyph(ch);
         for (const stroke of g.strokes) {
-            let n = 0;
-            for (const p of stroke) {
-                const point = (scratch[n] ??= new Vec2());
-                point.x = cx + p.x * scale;
-                point.y = cy + p.y * scale;
-                n++;
-            }
+            // Fresh points per stroke: the renderer batches meshes by
+            // reference, so reused scratch points would mutate queued
+            // strokes before they draw.
+            const pts = stroke.map(
+                (p) => new Vec2(cx + p.x * scale, cy + p.y * scale),
+            );
             const { text: _text, size: _size, anchor: _anchor, ...rest } = opt;
             renderer.drawLines({
                 ...rest,
-                pts: scratch.slice(0, n),
+                pts,
                 width: opt.width ?? 1,
             });
         }
