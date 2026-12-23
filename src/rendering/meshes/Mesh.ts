@@ -119,11 +119,17 @@ export class Mesh<F extends StringMatrix> {
             return;
         }
 
-        // Segment rectangles, centered on each segment. No trimming:
-        // adjacent rectangles overlap a little on the inner side of a
-        // joint, which is the original look; the disc wedges below fill
-        // the outer gap without overlapping either rectangle.
+        // Segment rectangles, centered on each segment, each clipped by
+        // the angle-bisector half-plane at its joints (keeping the side
+        // containing the segment's midpoint). Adjacent rectangles then
+        // share exactly the bisector edge -- usually a pentagon, three
+        // triangles -- instead of overlapping on the inner side. The
+        // bisector line itself is bounded by the rectangle, so sharp
+        // corners do not spike. Disc wedges below fill the outer gap.
         const count = closed ? n : n - 1;
+        // Polygon scratch, reused: rectangle corners, clipped in place.
+        const poly: number[] = [];
+        const clipped: number[] = [];
         for (let i = 0; i < count; i++) {
             const a = at(i);
             const b = at(i + 1);
@@ -132,19 +138,71 @@ export class Mesh<F extends StringMatrix> {
             const len = sqrt(dx * dx + dy * dy);
             const nx = (-dy / len) * half;
             const ny = (dx / len) * half;
-            const base = this.vertices.length;
-            this.pv(a.x + nx, a.y + ny, color);
-            this.pv(b.x + nx, b.y + ny, color);
-            this.pv(b.x - nx, b.y - ny, color);
-            this.pv(a.x - nx, a.y - ny, color);
-            this.indices.push(
-                base,
-                base + 1,
-                base + 3,
-                base + 1,
-                base + 2,
-                base + 3,
+            poly.length = 0;
+            poly.push(
+                a.x + nx,
+                a.y + ny,
+                b.x + nx,
+                b.y + ny,
+                b.x - nx,
+                b.y - ny,
+                a.x - nx,
+                a.y - ny,
             );
+            const midx = (a.x + b.x) / 2;
+            const midy = (a.y + b.y) / 2;
+            // Clip by the bisector at joint j (a if start, b if end):
+            // bisector direction is the sum of the unit vectors towards
+            // the two neighbors; keep the midpoint's side.
+            const clipJoint = (j: number) => {
+                const p = at(j);
+                const q1 = at(j - 1);
+                const q2 = at(j + 1);
+                let ux = q1.x - p.x;
+                let uy = q1.y - p.y;
+                let l = sqrt(ux * ux + uy * uy);
+                ux /= l;
+                uy /= l;
+                let vx = q2.x - p.x;
+                let vy = q2.y - p.y;
+                l = sqrt(vx * vx + vy * vy);
+                vx /= l;
+                vy /= l;
+                // Bisector direction; for a straight run it vanishes and
+                // there is nothing to clip.
+                const bx = ux + vx;
+                const by = uy + vy;
+                if (bx * bx + by * by < 1e-12) return;
+                // Signed distance side: cross(bisector, point - p).
+                const side = (x: number, y: number) =>
+                    bx * (y - p.y) - by * (x - p.x);
+                const keep = Math.sign(side(midx, midy)) || 1;
+                clipped.length = 0;
+                const m = poly.length / 2;
+                for (let k = 0; k < m; k++) {
+                    const x1 = poly[k * 2]!;
+                    const y1 = poly[k * 2 + 1]!;
+                    const x2 = poly[((k + 1) % m) * 2]!;
+                    const y2 = poly[((k + 1) % m) * 2 + 1]!;
+                    const d1 = side(x1, y1) * keep;
+                    const d2 = side(x2, y2) * keep;
+                    if (d1 >= 0) clipped.push(x1, y1);
+                    if (d1 >= 0 !== d2 >= 0) {
+                        const t = d1 / (d1 - d2);
+                        clipped.push(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
+                    }
+                }
+                poly.length = 0;
+                for (let k = 0; k < clipped.length; k++) poly.push(clipped[k]!);
+            };
+            if (closed || i > 0) clipJoint(i);
+            if (closed || i < count - 1) clipJoint(i + 1);
+            const base = this.vertices.length;
+            const m = poly.length / 2;
+            for (let k = 0; k < m; k++)
+                this.pv(poly[k * 2]!, poly[k * 2 + 1]!, color);
+            for (let k = 1; k + 1 < m; k++)
+                this.indices.push(base, base + k, base + k + 1);
         }
 
         // Uncovered disc wedge at each point.

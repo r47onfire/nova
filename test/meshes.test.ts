@@ -120,11 +120,12 @@ describe("shape meshes", () => {
         ]);
         mesh.width = 2;
         mesh.update();
-        // Two 100x2 segment quads (inner corner trimmed, so no overlap),
+        // Two 100x2 segment rectangles clipped at the joint bisector
+        // (pentagons, so no overlap),
         // a quarter-disc wedge at the joint, and a semicircle cap at
         // each end. Triangle area sum equals the union area only if
         // nothing double-draws.
-        expect(triangleAreaSum(mesh)).toBeCloseTo(403.83, 1);
+        expect(triangleAreaSum(mesh)).toBeCloseTo(402.83, 1);
     });
 
     test("PolylineMesh straight line has round caps", () => {
