@@ -1,6 +1,7 @@
 import { build } from "./build-common.js";
 
 await build({
+    watch: process.argv.includes("--watch"),
     splitting: true,
     minify: false,
     entrypoints: ["website/index.html"],

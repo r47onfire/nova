@@ -11,7 +11,7 @@
         "build:website": "bun run --sequential clean-dist clean-docs prepare && bun run scripts/build-website.ts",
         "dev": "bun run --parallel \"dev:*\"",
         "dev:serve": "python3 -m http.server -d docs",
-        "dev:watch": "bun nodemon -e js,json,ts,css,md,html -i docs -w src -w website -w scripts --exec \"bun run build:website\"",
+        "dev:watch": "bun --watch scripts/build-website.ts --watch",
         "test": "bun test --only-failures",
         "test:watch": "bun run test --watch",
         "prepare": "bun run build --minify",
