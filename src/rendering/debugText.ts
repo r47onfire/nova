@@ -26,7 +26,7 @@ const GLYPHS: Record<string, Vec2[][]> = Object.fromEntries(
         "-": "09c9",
         ".": "6i6i",
         "/": "0ic0",
-        0: "4080b2c5cdbg8i4i1g0d051240;0ic0",
+        0: "3090c3cf9i3i0f0330;0ic0",
         1: "33606i;3i9i",
         2: "033090c3c60ici",
         3: "00c069c9cf9i0i",
@@ -34,7 +34,7 @@ const GLYPHS: Record<string, Vec2[][]> = Object.fromEntries(
         5: "c0000999cccf9i0i",
         6: "c360090f3i9icfcc9909",
         7: "00c06i",
-        8: "4080b2b51c1f4i8ibgbd161340",
+        8: "3090c3c60c0f3i9icfcc060330",
         9: "0f6ic9c39030030639c9",
         ":": "6666;6f6f",
         ";": "6666;6f3i",
@@ -45,11 +45,11 @@ const GLYPHS: Record<string, Vec2[][]> = Object.fromEntries(
         "@": "ccc69333060f3ici;66969c6c66",
         A: "0i60ci;3c9c",
         B: "0i0090c39909;99cc9i0i",
-        C: "b3915022050d2g5i9hbf",
+        C: "c39030030f3i9icf",
         D: "0i0060c6cc6i0i",
         E: "c0000ici;0999",
         F: "c0000i;0999",
-        G: "b3915022050d2g5i9hcec979",
+        G: "c39030030f3i9icfc969",
         H: "000i;c0ci;09c9",
         I: "606i;00c0;0ici",
         J: "c0cf9i3i0f",
@@ -57,11 +57,11 @@ const GLYPHS: Record<string, Vec2[][]> = Object.fromEntries(
         L: "000ici",
         M: "0i0069c0ci",
         N: "0i00cic0",
-        O: "4080b2c5cdbg8i4i1g0d051240",
+        O: "3090c3cf9i3i0f0330",
         P: "0i0090c3c69909",
         Q: "3090c3cf9i3i0f0330;6cci",
         R: "0i0090c3c69909;69ci",
-        S: "b391502215389bbdag7i3h1f",
+        S: "c390300306cccf9i3i0f",
         T: "00c0;606i",
         U: "000f3i9icfc0",
         V: "006ic0",
@@ -141,6 +141,15 @@ export function debugTextWidth(text: string, size = 12): number {
  * Draw ASCII text as vector strokes. Unknown characters draw as "?". Newlines
  * advance a line. Anchor/pos/color etc. behave as drawLines.
  */
+export function drawDebugChar(
+    renderer: Renderer,
+    ch: string,
+    opt: DrawDebugTextOpt,
+): number {
+    drawDebugText(renderer, { ...opt, text: ch });
+    return debugTextWidth(ch, opt.size ?? 12);
+}
+
 export function drawDebugText(renderer: Renderer, opt: DrawDebugTextOpt): void {
     const size = opt.size ?? 12;
     const scale = size / 18;
