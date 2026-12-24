@@ -404,6 +404,7 @@ export class Renderer {
     }
     // Private counter
     #drawCalls = 0;
+    #inFrame = false;
     // Public mirror
     lastDrawCalls = 0;
     #transformStack = from({ length: 32 }, () => new Mat23());
@@ -467,10 +468,17 @@ export class Renderer {
     doFrame(frameCb: () => void) {
         this.#packer.sync();
         this.#startFrame();
+        this.#inFrame = true;
         try {
             frameCb();
         } finally {
-            this.#endFrame();
+            // #endFrame's blit is itself a drawMesh, so stay in-frame
+            // until it has flushed.
+            try {
+                this.#endFrame();
+            } finally {
+                this.#inFrame = false;
+            }
         }
     }
     /** Resolve a texture name: internal textures first, then sprites. */
@@ -526,6 +534,7 @@ export class Renderer {
     }
 
     drawMesh(mesh: Mesh<any>) {
+        if (!this.#inFrame) console.warn("draw call outside of doFrame() ?!?");
         mesh.update(this);
         const { vertices, indices, format, mod } = mesh;
         if (!(vertices.length && indices.length)) return;

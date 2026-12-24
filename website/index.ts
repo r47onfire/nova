@@ -15,7 +15,9 @@ game.start(
             console.log(url);
             this.assets.loadSprite("test:bean", url);
             const r = this.GAME.gfx;
-            this.on("beforeupdate", (dt) => {
+            let dt = 0;
+            this.on("beforeupdate", (d) => (dt = d));
+            this.on("afterdraw", () => {
                 r.drawRect({
                     pos: new Vec2(200, 100),
                     width: 100,
