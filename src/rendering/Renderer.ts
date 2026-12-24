@@ -295,11 +295,11 @@ export class Renderer {
 
         // Get context
         const gl = canvas.getContext("webgl2", {
-            antialias: true,
+            antialias: false,
             depth: true,
             stencil: true,
-            alpha: true,
-            preserveDrawingBuffer: true,
+            alpha: false,
+            preserveDrawingBuffer: false,
         });
         if (!gl) {
             throw new Error("WebGL 2 not supported (what?!)");
