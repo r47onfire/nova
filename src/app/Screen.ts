@@ -4,18 +4,20 @@ import {
     handleError,
     Importer,
     IndexResolver,
+    objectEntries,
     RuntimeError,
     TaskGen,
 } from "@r47onfire/backolon";
 import { EventDispatcher, Vec2, WHITE } from "@r47onfire/game-math";
-import { _hascomponents, CompCtor } from "../ecs/components/Comp";
+import { Assets } from "../assets/Assets";
+import { DEFAULT_COMPONENTS } from "../ecs/components/all";
+import { CompCtor } from "../ecs/components/Comp";
 import { GameObjRaw } from "../ecs/entity/GameObj";
 import { GameObjEvents } from "../ecs/entity/GameObjEvents";
 import { GameObj } from "../ecs/entity/GameObjType";
 import { System, SystemID } from "../ecs/systems/System";
 import type Nova from "../index";
 import { InputEvents } from "../input/InputManager";
-import { Assets } from "../assets/Assets";
 import { InputID } from "../input/types/bindingTypes";
 import { TimeControllerEvents } from "../loop/TimeController";
 import { Holder, Registry, RegistryRegistry } from "../registry";
@@ -24,7 +26,7 @@ import { Renderer, RendererEvents } from "../rendering/Renderer";
 type WithObject<T> = { [K in keyof T]: [T[K], GameObj] };
 
 /** Events belonging to a screen; suspended screens receive none. */
-export interface GlobalEvents<
+export interface ScreenEvents<
     TButton extends InputID = InputID,
     TStick extends InputID = InputID,
     TPointer extends InputID = InputID,
@@ -89,10 +91,7 @@ export class Screen<
     TButton extends InputID = InputID,
     TStick extends InputID = InputID,
     TPointer extends InputID = InputID,
->
-    extends EventDispatcher<GlobalEvents<TButton, TStick, TPointer>>
-    implements _hascomponents
-{
+> extends EventDispatcher<ScreenEvents<TButton, TStick, TPointer>> {
     readonly modId: string;
     readonly scripting: ScriptingVM;
     readonly rr: RegistryRegistry;
@@ -118,11 +117,22 @@ export class Screen<
         this.components = this.rr.getBuiltin<CompCtor>("component", {
             synced: true,
         });
+        for (const [id, ctor] of objectEntries(DEFAULT_COMPONENTS))
+            this.components.register(id, ctor);
         this.systems = this.rr.getBuiltin<System>("system", { synced: true });
         this.systems.on("register", (e) => e.value.init(this as any));
         this.systems.on("remove", (e) => e.value.destroy());
         this.root = new GameObjRaw(GAME as any, null as any, 0, [], []);
+        this.preregister();
+        GAME.emit("created_screen", this);
     }
+
+    /**
+     * Hook called to initialize stuff that _must_ be initialized prior to the
+     * `created_screen` event being fired on the top-level {@link Nova} (which
+     * plugins may use to install custom components, for example).
+     */
+    preregister() {}
 
     readonly contexts: string[];
 

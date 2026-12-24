@@ -57,7 +57,9 @@ import {
     UniformEntry,
     UniformType,
 } from "./Shader";
-import { Font, SpriteID } from "./Sprite";
+import { DrawTextOpt, FontFormat, vectorFontFormat } from "./FontFormat";
+import { SpriteID } from "./Sprite";
+import { Font } from "./FontFormat";
 import { Stencil } from "./stencil";
 import { TexPacker, TexRegion } from "./TexPacker";
 import { TexFilter, Texture, TexWrapMode } from "./Texture";
@@ -257,6 +259,11 @@ export class Renderer {
     #packer: TexPacker;
     /** Fonts, keyed `${gameId}:font`. */
     readonly fonts: Registry<Font>;
+    /**
+     * Font formats by font kind. Not a registry: formats are provided solely by
+     * plugins (plus the built-in vector format), never by mods at runtime.
+     */
+    readonly fontFormats = new Map<string, FontFormat<any>>();
     readonly defaultVertexFormat = makeDefaultVertexFormat(
         () => this.#transform,
     );
@@ -266,6 +273,7 @@ export class Renderer {
             synced: true,
         });
         this.fonts = game.rr.createBuiltin<Font>("font", { synced: true });
+        this.registerFontFormat(vectorFontFormat);
         const packerSize = options.texPackerSize ?? 2048;
         this.#packer = new TexPacker(
             this,
@@ -433,7 +441,7 @@ export class Renderer {
         this.transform = M23_IDENTITY;
         if (this.#didResize) {
             this.#didResize = false;
-            this.#game.emit("resize");
+            this.#game.emitScreen("resize");
         }
     }
     #endFrame() {
@@ -959,6 +967,46 @@ export class Renderer {
         this.#sprites.remove(id);
         this.#sprites.register(id, region);
         return region;
+    }
+
+    /** Provide a font format. Called by plugins at initialization. */
+    registerFontFormat(format: FontFormat<any>): void {
+        this.fontFormats.set(format.kind, format);
+    }
+
+    fontFormatFor<F extends Font>(font: F): FontFormat<F> {
+        const format = this.fontFormats.get(font.kind);
+        if (!format)
+            throw new Error(
+                `no font format for kind "${font.kind}" (is the plugin that provides it loaded?)`,
+            );
+        return format;
+    }
+
+    /**
+     * Draw text through a font format, one character at a time (Kaplay's
+     * debug-log style), so per-character styling can hook in later. Defaults to
+     * the built-in vector font. Newlines advance a line.
+     */
+    drawText(opt: DrawTextOpt & { font?: Font }): void {
+        const font = opt.font ?? { kind: "vector" as const };
+        const format = this.fontFormatFor(font);
+        const size = opt.size ?? 12;
+        const pos = opt.pos ?? new Vec2();
+        let cx = pos.x;
+        let cy = pos.y;
+        for (const ch of opt.text) {
+            if (ch === "\n") {
+                cx = pos.x;
+                cy += size * 1.5;
+                continue;
+            }
+            cx += format.draw(this, font, ch, {
+                ...opt,
+                text: ch,
+                pos: new Vec2(cx, cy),
+            });
+        }
     }
 
     drawSprite(opt: DrawSpriteOpt) {

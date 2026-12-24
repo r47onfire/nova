@@ -1,11 +1,7 @@
 import { NovaError } from "../../errors";
-import type { Holder, Id, Registry } from "../../registry";
+import type { Id } from "../../registry";
 import { Renderer } from "../../rendering/Renderer";
 import { GameObj } from "../entity/GameObjType";
-
-export interface _hascomponents {
-    components: Registry<CompCtor>;
-}
 
 /** Id of a component definition in the nova:component registry. */
 export type CompID = Id<"nova:component">;
@@ -22,20 +18,6 @@ export type CompID = Id<"nova:component">;
  * object it is being added to and what that object already provides.
  */
 export type CompCtor = new (...args: any[]) => Comp;
-
-/**
- * Register a component constructor in a game's component registry
- * (`game.components`, keyed `${gameId}:component`) and return a holder for it.
- * Registries live on the Nova/GAME object, not in module globals, so the game
- * is an explicit parameter.
- */
-export function defineComp(
-    game: _hascomponents,
-    id: CompID,
-    ctor: CompCtor,
-): Holder<CompCtor> {
-    return game.components.register(id, ctor);
-}
 
 export abstract class Comp {
     constructor(

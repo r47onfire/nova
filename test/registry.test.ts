@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Comp, defineComp, type CompCtor } from "../src/ecs/components/Comp";
+import { Comp, type CompCtor } from "../src/ecs/components/Comp";
 import { InputManager } from "../src/input/InputManager";
 import type { InputID } from "../src/input/types/bindingTypes";
 import { ORPHAN_NAMESPACE, Registry, TagSet } from "../src/registry";
@@ -127,7 +127,7 @@ describe("root registry and tags", () => {
 });
 
 describe("component constructors", () => {
-    test("defineComp registers the constructor itself", () => {
+    test("component registry registers the constructor itself", () => {
         class Widget extends Comp {
             constructor() {
                 super("test:widget");
@@ -139,7 +139,7 @@ describe("component constructors", () => {
                 synced: true,
             }),
         };
-        const holder = defineComp(game, "test:widget", Widget);
+        const holder = game.components.register("test:widget", Widget);
         expect(holder.get()).toBe(Widget);
         expect(game.components.get("test:widget")).toBe(Widget);
         expect(game.components.key).toBe("test:component" as never);

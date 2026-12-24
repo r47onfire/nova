@@ -22,7 +22,7 @@ import {
     SpriteMesh,
 } from "../src/rendering/meshes";
 import { Mesh } from "../src/rendering/meshes/Mesh";
-import { glyphSpriteId } from "../src/rendering/Sprite";
+import { glyphSpriteId } from "../src/rendering/FontFormat";
 
 const FORMAT = [] as never;
 

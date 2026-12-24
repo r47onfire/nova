@@ -75,19 +75,25 @@ export class InputManager<
     #buttonDetector = new ButtonDetector<TButton>();
     #directional = new DirectionalInputMerger<TButton, TStick, TPointer>();
     #game: Nova;
+    #emitHelper<T extends keyof InputEvents<TButton, TStick, TPointer>>(
+        event: T,
+        arg: InputEvents<TButton, TStick, TPointer>[T],
+    ) {
+        return this.#game.screen.emit(event, arg as any);
+    }
     // Map.forEach handlers, bound once: an inline arrow in update() would
     // allocate a closure every frame.
     #emitHeld = (value: number, name: TButton) => {
-        if (value > 0) this.#game.emit("buttonheld", [name, value]);
+        if (value > 0) this.#emitHelper("buttonheld", [name, value]);
     };
     #sendBtnValue = (value: number, name: TButton) => {
         this.#directional.sendBtn(name, value);
     };
     #emitDelta = (value: Readonly<Vec2>, name: TStick) => {
-        this.#game.emit("inputdelta", [name, value]);
+        this.#emitHelper("inputdelta", [name, value]);
     };
     #emitMoved = (value: Vec2, name: TPointer) => {
-        this.#game.emit("inputpoint", [name, value]);
+        this.#emitHelper("inputpoint", [name, value]);
     };
     /** Key is keyboard, mouse, gamepad, touch, etc */
     #sources: InputSource[];
@@ -195,7 +201,7 @@ export class InputManager<
                 const { 0: type, 1: key, 2: value, 3: text } = buttonEvents[j]!;
                 if (type) this.lastInputSrc = type;
                 this.#buttonDetector.send(key, value);
-                if (text) this.#game.emit("inputkey", text);
+                if (text) this.#emitHelper("inputkey", text);
             }
             for (j = 0; j < directionalEvents.length; j++) {
                 const { 0: type, 1: key, 2: value } = directionalEvents[j]!;
@@ -221,11 +227,11 @@ export class InputManager<
                 action.pulse = true;
                 action.latch = !action.latch;
             }
-            this.#game.emit("buttondown", [pressed[i]!, ,]);
+            this.#emitHelper("buttondown", [pressed[i]!, ,]);
         }
         for (i = 0; i < released.length; i++) {
             if (!this.#isLive(released[i]!)) continue;
-            this.#game.emit("buttonup", [released[i]!, ,]);
+            this.#emitHelper("buttonup", [released[i]!, ,]);
         }
         down.forEach(this.#emitHeld);
         this.actions.forEach((action, id) => {

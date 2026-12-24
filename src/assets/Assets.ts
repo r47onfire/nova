@@ -1,9 +1,10 @@
-import type Nova from "../index";
 import type { Screen } from "../app/Screen";
-import type { Id } from "../registry/Id";
+import type Nova from "../index";
 import { Holder, Registry } from "../registry";
-import { Font, SpriteID } from "../rendering/Sprite";
+import type { Id } from "../registry/Id";
+import { Font } from "../rendering/FontFormat";
 import { PackSpriteOpt, Renderer } from "../rendering/Renderer";
+import { SpriteID } from "../rendering/Sprite";
 
 export type AssetID = Id<"nova:asset">;
 
@@ -74,12 +75,18 @@ export class Assets {
     readonly registry: Registry<Asset>;
     #loaders = new Map<string, AssetLoader<any>>();
     #root = new URL(document.baseURI);
+    #game: Nova;
+    #renderer: Renderer;
+    #screen: Screen;
 
     constructor(
-        private game: Nova,
-        private renderer: Renderer,
-        private screen: Screen,
+        game: Nova,
+        renderer: Renderer,
+        screen: Screen,
     ) {
+        this.#game = game;
+        this.#renderer = renderer;
+        this.#screen = screen;
         this.registry = screen.rr.getBuiltin<Asset>("asset", { synced: true });
         this.defineLoader("image", async (_game, _renderer, _id, src) => {
             const response = await fetch(src);
@@ -133,9 +140,9 @@ export class Assets {
             id,
             kind,
             url,
-            () => loader(this.game, this.renderer, id, url, options),
-            () => this.game.emit("loaded", undefined),
-            (error) => this.game.emit("loaderror", [id, error]),
+            () => loader(this.#game, this.#renderer, id, url, options),
+            () => this.#screen.emit("loaded"),
+            (error) => this.#screen.emit("loaderror", [id, error]),
         );
         this.registry.remove(id);
         this.registry.register(id, asset as Asset);

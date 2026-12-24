@@ -1,6 +1,6 @@
-import { Color, COLOR_BLUE, Vec2 } from "@r47onfire/game-math";
+import { COLOR_BLUE, EventDispatcher } from "@r47onfire/game-math";
 import { last } from "lib0/array";
-import { Screen } from "./app/Screen";
+import { Screen, ScreenEvents } from "./app/Screen";
 import { ConfigOption } from "./config/ConfigOption";
 import { ModRecord } from "./config/ModRecord";
 import {
@@ -11,13 +11,15 @@ import { System, type SystemID } from "./ecs/systems/System";
 import { InputManager, InputManagerOptions } from "./input/InputManager";
 import { InputID } from "./input/types/bindingTypes";
 import { TimeController, TimeControllerOptions } from "./loop/TimeController";
+import { NovaPlugin } from "./Plugin";
 import { Holder, Registry, RegistryRegistry } from "./registry";
 import { Renderer, RendererOptions } from "./rendering/Renderer";
 export * from "@r47onfire/game-math";
 export * from "./app";
+export * from "./assets/Assets";
 export * from "./config/ConfigOption";
 export * from "./config/ModRecord";
-export * from "./assets/Assets";
+export * from "./Plugin";
 export * from "./rendering/debugText";
 
 export interface NovaOptions
@@ -28,9 +30,16 @@ export interface NovaOptions
      * ...). Defaults to "nova".
      */
     gameId?: string;
+    /** Plugins providing physics, font formats, components, etc. */
+    plugins?: NovaPlugin[];
 }
 
-export default class Nova {
+export interface GlobalEvents {
+    error: any;
+    created_screen: Screen<any, any, any>;
+}
+
+export default class Nova extends EventDispatcher<GlobalEvents> {
     readonly gfx: Renderer;
     readonly gameId: string;
     #timeController: TimeController;
@@ -58,20 +67,19 @@ export default class Nova {
     get screen(): Screen {
         return last(this.#screens);
     }
-    get components() {
-        return this.screen.components;
-    }
     get systems() {
         return this.screen.systems;
     }
     get root() {
         return this.screen.root;
     }
-    /** Events go only to the current screen; suspended screens get none. */
-    emit(name: any, arg?: any): void {
-        this.screen?.emit(name, arg);
+    emitScreen<N extends keyof ScreenEvents>(name: N & (ScreenEvents[N] extends void ? N : never)): void;
+    emitScreen<N extends keyof ScreenEvents>(name: N, arg: ScreenEvents[N]): void;
+    emitScreen(name: string, arg?: any) {
+        return this.screen.emit(name as any, arg);
     }
     constructor(options: NovaOptions) {
+        super();
         this.gameId = options.gameId ?? "nova";
         this.rr = new RegistryRegistry(this.gameId);
         this.config = this.rr.createBuiltin("config");
@@ -87,9 +95,19 @@ export default class Nova {
             (this.gfx = new Renderer(this, options)),
         );
         this.#timeController = new TimeController(this, options);
-        this.#screens.push(new Screen(this as any)); // dummy root screen
+        this.#screens.push(new Screen(this)); // dummy root screen
+        // register plugins after the dummy root so that nothing sees its creation event
+        for (const plugin of options.plugins ?? []) {
+            this.plug(plugin);
+        }
         // Black screen until start(screen) is called.
         this.gfx.doFrame(() => {});
+    }
+    loadedPlugins = new Set<string>();
+    plug(plugin: NovaPlugin) {
+        if (this.loadedPlugins.has(plugin.id)) return;
+        this.loadedPlugins.add(plugin.id);
+        plugin.load(this);
     }
     /** Start running with the given screen. */
     start(screen: Screen): Screen {
@@ -159,7 +177,7 @@ export default class Nova {
         try {
             this.input.update(dt, r.width, r.height);
             // Update root object
-            this.emit("beforeupdate", dt);
+            this.screen.emit("beforeupdate", dt);
             for (
                 let i = 0, list = this.screen.systems.getList();
                 i < list.length;
@@ -173,10 +191,10 @@ export default class Nova {
                 i++
             )
                 list[i]!.value.afterUpdate(dt);
-            this.emit("afterupdate", dt);
+            this.emitScreen("afterupdate", dt);
             // Draw
             r.doFrame(() => {
-                this.emit("beforedraw", r);
+                this.emitScreen("beforedraw", r);
                 for (
                     let i = 0, list = this.screen.systems.getList();
                     i < list.length;
@@ -190,7 +208,7 @@ export default class Nova {
                     i++
                 )
                     list[i]!.value.afterDraw(r);
-                this.emit("afterdraw", r);
+                this.emitScreen("afterdraw", r);
             });
         } catch (e) {
             this.fatalError(e);
@@ -199,7 +217,7 @@ export default class Nova {
     #fixedTick(dt: number) {
         if (this.screen.loading) return;
         try {
-            this.emit("beforefixedtick", dt);
+            this.emitScreen("beforefixedtick", dt);
             for (
                 let i = 0, list = this.screen.systems.getList();
                 i < list.length;
@@ -213,7 +231,7 @@ export default class Nova {
                 i++
             )
                 list[i]!.value.afterFixedTick(dt);
-            this.emit("afterfixedtick", dt);
+            this.emitScreen("afterfixedtick", dt);
         } catch (e) {
             this.fatalError(e);
         }
