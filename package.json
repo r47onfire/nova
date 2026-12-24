@@ -27,6 +27,7 @@
     "license": "AGPL-3.0-only",
     "devDependencies": {
         "@happy-dom/global-registrator": "^21.0.4",
+        "@kaplayjs/crew": "^2.1.0",
         "@types/bun": "^1.5.0",
         "@types/node": "^26.6.12",
         "bun-plugin-glsl": "^0.2.2",

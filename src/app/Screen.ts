@@ -143,7 +143,7 @@ export class Screen<
     }
     drawLoadingScreen(width: number, height: number): void {
         const w = width * 0.8;
-        const h = 100;
+        const h = 30;
         const x = width / 2 - w / 2;
         const y = height / 2 - h / 2;
 
