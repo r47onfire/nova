@@ -11,6 +11,7 @@ import { System, type SystemID } from "./ecs/systems/System";
 import { InputManager, InputManagerOptions } from "./input/InputManager";
 import { InputID } from "./input/types/bindingTypes";
 import { TimeController, TimeControllerOptions } from "./loop/TimeController";
+import { Decoder, DecoderName } from "./assets/Assets";
 import { NovaPlugin } from "./Plugin";
 import { Holder, Registry, RegistryRegistry } from "./registry";
 import { Renderer, RendererOptions } from "./rendering/Renderer";
@@ -104,6 +105,17 @@ export default class Nova extends EventDispatcher<GlobalEvents> {
         this.gfx.doFrame(() => {});
     }
     loadedPlugins = new Set<string>();
+    /**
+     * Asset decoders by name, provided by core and by plugins. On the
+     * instance, not global, so plugins do not leak between Nova instances.
+     */
+    readonly decoders = new Map<string, Decoder<any>>();
+    registerDecoder<D extends DecoderName>(
+        name: D,
+        decoder: Decoder<D>,
+    ): void {
+        this.decoders.set(name, decoder);
+    }
     plug(plugin: NovaPlugin) {
         if (this.loadedPlugins.has(plugin.id)) return;
         this.loadedPlugins.add(plugin.id);

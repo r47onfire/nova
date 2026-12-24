@@ -7,6 +7,10 @@ const dummyRR = new RegistryRegistry("nova");
 const DUMMY_GAME = {
     gameId: "nova",
     components: dummyRR.createBuiltin("component", { synced: true }),
+    decoders: new Map(),
+    registerDecoder(name, decoder) {
+        this.decoders.set(name, decoder);
+    },
     emit(name, arg = undefined) {},
 } satisfies Partial<Nova> as Nova;
 
