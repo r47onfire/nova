@@ -28,12 +28,12 @@ test("load runs the named decoder and registers the asset first", async () => {
             return `decoded:${data}`;
         },
     );
-    const asset = await assets.load("test:hi", "nova:text", "url", "hi.txt");
+    const asset = await assets.load("nova:text", "test:hi", "url", "hi.txt");
     expect(asset.value).toBe("decoded:hi.txt");
     expect(asset.loaded).toBe(true);
     expect(assets.progress).toBe(1);
     // Same id again: existing asset, no second decode.
-    const again = await assets.load("test:hi", "nova:text", "url", "hi.txt");
+    const again = await assets.load("nova:text", "test:hi", "url", "hi.txt");
     expect(again).toBe(asset);
     expect(calls).toBe(1);
 });
@@ -41,6 +41,6 @@ test("load runs the named decoder and registers the asset first", async () => {
 test("unknown decoder throws naming the plugin", () => {
     const { assets } = fakeAssets();
     expect(() =>
-        assets.load("test:x", "nova:sprite", "gif" as any, "x.gif"),
+        assets.load("nova:sprite", "test:x", "gif" as any, "x.gif"),
     ).toThrow(/no decoder "gif" for nova:sprite/);
 });

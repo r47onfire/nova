@@ -13,7 +13,7 @@ game.start(
         onEnter() {
             const url = (crew as any).beanData.sprite as string;
             console.log(url);
-            this.assets.load("test:bean", "nova:sprite", "img", url);
+            this.assets.load("nova:sprite", "test:bean", "img", url);
             const r = this.GAME.gfx;
             let dt = 0;
             this.on("beforeupdate", (d) => (dt = d));

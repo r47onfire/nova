@@ -50,6 +50,17 @@ export type DecoderTarget = keyof AssetDecoders;
 export type DecoderName<T extends DecoderTarget> = keyof AssetDecoders[T];
 
 /**
+ * The {data, value} spec of one decoder. The conditional is kind of redundant
+ * but it is necessary because Typescript is stupid.
+ */
+export type DecoderSpec<
+    T extends DecoderTarget,
+    D extends DecoderName<T>,
+> = AssetDecoders[T][D] extends { data: infer Data; value: infer Value }
+    ? { data: Data; value: Value }
+    : never;
+
+/**
  * A decoder turns data into a value, registering whatever it produces (packed
  * sprites, frames) in the target registry along the way. The Asset itself is
  * registered by `load` before decoding starts.
@@ -61,8 +72,8 @@ export type Decoder<
     game: Nova,
     assets: Assets,
     id: AssetID,
-    data: AssetDecoders[T][D]["data"],
-) => Promise<AssetDecoders[T][D]["value"]>;
+    data: DecoderSpec<T, D>["data"],
+) => Promise<DecoderSpec<T, D>["value"]>;
 
 /**
  * Fetch helpers for decoders, resolved against the asset root. Import these
@@ -130,14 +141,20 @@ const builtinDecoders: {
                 typeof data === "string" || data instanceof URL
                     ? { src: data }
                     : data;
-            const bitmap = await fetchBitmap(assets, src);
-            game.gfx.packSprite(id as SpriteID, bitmap, opt);
+            game.gfx.packSprite(
+                id as SpriteID,
+                await fetchBitmap(assets, src),
+                opt,
+            );
             return id as SpriteID;
         },
         sheet: async (game, assets, id, data) => {
             const { src, ...opt } = data;
-            const bitmap = await fetchBitmap(assets, src);
-            game.gfx.packSprite(id as SpriteID, bitmap, opt);
+            game.gfx.packSprite(
+                id as SpriteID,
+                await fetchBitmap(assets, src),
+                opt,
+            );
             return id as SpriteID;
         },
         imgs: async (game, assets, id, data) => {
@@ -200,9 +217,19 @@ export class Assets {
         this.registry = screen.rr.getBuiltin<Asset>("asset", {
             synced: true,
         });
-        for (const [target, decoders] of objectEntries(builtinDecoders))
+        // widen because typescript is stupid
+        for (const [target, decoders] of objectEntries(
+            builtinDecoders as Record<
+                string,
+                Record<string, Decoder<any, any>>
+            >,
+        ))
             for (const [name, decoder] of objectEntries(decoders))
-                game.registerDecoder(target, name, decoder as Decoder);
+                game.registerDecoder(
+                    target as DecoderTarget,
+                    name as never,
+                    decoder,
+                );
     }
 
     /** Base URL relative srcs resolve against (Kaplay's loadRoot). */
@@ -219,11 +246,11 @@ export class Assets {
      * already registered returns the existing Asset instead of decoding twice.
      */
     load<T extends DecoderTarget, D extends DecoderName<T>>(
-        id: AssetID,
         target: T,
+        id: AssetID,
         decoder: D,
-        data: AssetDecoders[T][D]["data"],
-    ): Promise<Asset<AssetDecoders[T][D]["value"]>> {
+        data: DecoderSpec<T, D>["data"],
+    ): Promise<Asset<DecoderSpec<T, D>["value"]>> {
         const existing = this.registry.get(id);
         if (existing) return existing.promise.then(() => existing);
         const decode = this.#game.decoders[target]?.[decoder as string];
