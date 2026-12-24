@@ -11,7 +11,7 @@ import { System, type SystemID } from "./ecs/systems/System";
 import { InputManager, InputManagerOptions } from "./input/InputManager";
 import { InputID } from "./input/types/bindingTypes";
 import { TimeController, TimeControllerOptions } from "./loop/TimeController";
-import { Decoder, DecoderName } from "./assets/Assets";
+import { Decoder, DecoderName, DecoderTarget } from "./assets/Assets";
 import { NovaPlugin } from "./Plugin";
 import { Holder, Registry, RegistryRegistry } from "./registry";
 import { Renderer, RendererOptions } from "./rendering/Renderer";
@@ -74,8 +74,13 @@ export default class Nova extends EventDispatcher<GlobalEvents> {
     get root() {
         return this.screen.root;
     }
-    emitScreen<N extends keyof ScreenEvents>(name: N & (ScreenEvents[N] extends void ? N : never)): void;
-    emitScreen<N extends keyof ScreenEvents>(name: N, arg: ScreenEvents[N]): void;
+    emitScreen<N extends keyof ScreenEvents>(
+        name: N & (ScreenEvents[N] extends void ? N : never),
+    ): void;
+    emitScreen<N extends keyof ScreenEvents>(
+        name: N,
+        arg: ScreenEvents[N],
+    ): void;
     emitScreen(name: string, arg?: any) {
         return this.screen.emit(name as any, arg);
     }
@@ -106,15 +111,17 @@ export default class Nova extends EventDispatcher<GlobalEvents> {
     }
     loadedPlugins = new Set<string>();
     /**
-     * Asset decoders by name, provided by core and by plugins. On the
-     * instance, not global, so plugins do not leak between Nova instances.
+     * Asset decoders scoped under their target registry:
+     * decoders["nova:sprite"]["img"]. Provided by core and by plugins.
      */
-    readonly decoders = new Map<string, Decoder<any>>();
-    registerDecoder<D extends DecoderName>(
+    readonly decoders: Record<string, Record<string, Decoder<any, any>>> = {};
+    registerDecoder<T extends DecoderTarget, D extends DecoderName<T>>(
+        target: T,
         name: D,
-        decoder: Decoder<D>,
-    ): void {
-        this.decoders.set(name, decoder);
+        decoder: Decoder<T, D>,
+    ) {
+        if (this.decoders[target]?.[name as string]) return;
+        (this.decoders[target] ??= {})[name as string] = decoder;
     }
     plug(plugin: NovaPlugin) {
         if (this.loadedPlugins.has(plugin.id)) return;

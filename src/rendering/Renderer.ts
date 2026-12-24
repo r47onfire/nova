@@ -969,6 +969,28 @@ export class Renderer {
         return region;
     }
 
+    /**
+     * Pack an image with arbitrary frame quads (Aseprite-style): frames
+     * register as `<id>/0`, `<id>/1`, ..., `id` gets frame 0.
+     */
+    packFrames(
+        id: SpriteID,
+        img: ImageBitmap | HTMLCanvasElement | HTMLImageElement,
+        frames: Quad[],
+        filter: TexFilter = this.defTexFilter,
+    ): TexRegion {
+        const regions = this.#packer.addPrepacked(img, filter, frames);
+        for (let i = 0; i < regions.length; i++) {
+            const frameId = `${id}/${i}` as SpriteID;
+            this.#sprites.remove(frameId);
+            this.#sprites.register(frameId, regions[i]!);
+        }
+        const region = regions[0]!;
+        this.#sprites.remove(id);
+        this.#sprites.register(id, region);
+        return region;
+    }
+
     /** Provide a font format. Called by plugins at initialization. */
     registerFontFormat(format: FontFormat<any>): void {
         this.fontFormats.set(format.kind, format);

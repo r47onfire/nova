@@ -152,6 +152,8 @@ describe("input binding registries", () => {
             addEventListener() {},
             removeEventListener() {},
         };
+        const realDocument = (globalThis as any).document;
+        const realWindow = (globalThis as any).window;
         (globalThis as any).document = (globalThis as any).window = fakeTarget;
         const scope = new RegistryRegistry("test");
         const input = new InputManager<
@@ -181,6 +183,9 @@ describe("input binding registries", () => {
         // Removal unbinds.
         input.buttons.remove("mod:dash");
         expect(input.getBtnBinding("mod:dash")).toBeUndefined();
+        // Restore: later tests need the real document (baseURI etc).
+        (globalThis as any).document = realDocument;
+        (globalThis as any).window = realWindow;
     });
     test("entryList is a snapshot in registration order", () => {
         const reg = new Registry<number>("test:thing" as never);

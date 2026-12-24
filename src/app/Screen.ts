@@ -112,8 +112,7 @@ export class Screen<
         this.scripting = options.scripting ?? new ScriptingVM();
         this.rr = options.rr ?? new RegistryRegistry(this.modId);
         this.assets =
-            options.assets ??
-            new Assets(GAME, GAME.gfx, this as unknown as Screen);
+            options.assets ?? new Assets(GAME, this as unknown as Screen);
         this.components = this.rr.getBuiltin<CompCtor>("component", {
             synced: true,
         });
