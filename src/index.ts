@@ -38,6 +38,7 @@ export interface NovaOptions
 export interface GlobalEvents {
     error: any;
     created_screen: Screen<any, any, any>;
+    loaded_plugin: string;
 }
 
 export default class Nova extends EventDispatcher<GlobalEvents> {
@@ -127,6 +128,7 @@ export default class Nova extends EventDispatcher<GlobalEvents> {
         if (this.loadedPlugins.has(plugin.id)) return;
         this.loadedPlugins.add(plugin.id);
         plugin.load(this);
+        this.emit("loaded_plugin", plugin.id);
     }
     /** Start running with the given screen. */
     start(screen: Screen): Screen {

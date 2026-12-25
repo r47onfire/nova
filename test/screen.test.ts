@@ -1,18 +1,17 @@
 import { expect, test } from "bun:test";
 import Nova from "../src";
 import { Screen } from "../src/app/Screen";
-import { RegistryRegistry } from "../src/registry";
 
-const dummyRR = new RegistryRegistry("nova");
 const DUMMY_GAME = {
     gameId: "nova",
-    components: dummyRR.createBuiltin("component", { synced: true }),
+    on() {},
+    emit() {},
     decoders: {},
-    registerDecoder(target, name, decoder) {
+    registerDecoder(target: string, name: string, decoder: any) {
         (this.decoders[target] ??= {})[name] = decoder;
     },
-    emit(name, arg = undefined) {},
-} satisfies Partial<Nova> as Nova;
+    loadedPlugins: new Set(),
+} as any as Nova;
 
 test("screen owns registries, scripting VM, and unloads on close", () => {
     const screen = new Screen(DUMMY_GAME, { modId: "beepbox" });

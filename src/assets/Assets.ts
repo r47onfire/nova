@@ -211,7 +211,7 @@ export class Assets {
     #game: Nova;
     #screen: Screen;
 
-    constructor(game: Nova, screen: Screen) {
+    constructor(game: Nova, screen: Screen<any, any, any>) {
         this.#game = game;
         this.#screen = screen;
         this.registry = screen.rr.getBuiltin<Asset>("asset", {

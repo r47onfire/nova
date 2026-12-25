@@ -50,11 +50,10 @@ export interface ScreenEvents<
 
 /** A screen's scripting VM. */
 export class ScriptingVM extends BackolonVM {
-    constructor() {
+    constructor(public game: Nova) {
         super(new Importer(new IndexResolver(), []));
-    }
-    override hostInfo() {
-        return { runtime: "nova", platform: "browser", arch: "unknown" };
+        for (const p of game.loadedPlugins) this.features.add(p);
+        this.game.on("loaded_plugin", (p) => this.features.add(p));
     }
     *printhook(_ctx: Context, items: unknown[]): TaskGen<void> {
         console.log(...items);
@@ -64,11 +63,7 @@ export class ScriptingVM extends BackolonVM {
     }
 }
 
-export interface ScreenOptions<
-    TButton extends InputID = InputID,
-    TStick extends InputID = InputID,
-    TPointer extends InputID = InputID,
-> {
+export interface ScreenOptions {
     /** Namespace this screen registers under, e.g. "aelith", "beepbox". */
     modId?: string;
     /** Input contexts live while this screen is current. */
@@ -104,22 +99,21 @@ export class Screen<
 
     constructor(
         readonly GAME: Nova,
-        options: ScreenOptions<TButton, TStick, TPointer> = {},
+        options: ScreenOptions = {},
     ) {
         super();
         this.modId = options.modId ?? GAME.gameId;
         this.contexts = options.contexts ?? [];
-        this.scripting = options.scripting ?? new ScriptingVM();
+        this.scripting = options.scripting ?? new ScriptingVM(GAME);
         this.rr = options.rr ?? new RegistryRegistry(this.modId);
-        this.assets =
-            options.assets ?? new Assets(GAME, this as unknown as Screen);
+        this.assets = options.assets ?? new Assets(GAME, this);
         this.components = this.rr.getBuiltin<CompCtor>("component", {
             synced: true,
         });
         for (const [id, ctor] of objectEntries(DEFAULT_COMPONENTS))
             this.components.register(id, ctor);
         this.systems = this.rr.getBuiltin<System>("system", { synced: true });
-        this.systems.on("register", (e) => e.value.init(this as any));
+        this.systems.on("register", (e) => e.value.init(this));
         this.systems.on("remove", (e) => e.value.destroy());
         this.root = new GameObjRaw(GAME as any, null as any, 0, [], []);
         this.preregister();

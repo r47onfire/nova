@@ -9,7 +9,7 @@ import { GameObj } from "../entity/GameObjType";
 export type SystemID = Id<"nova:system">;
 
 export abstract class System {
-    abstract init(screen: Screen): void;
+    abstract init(screen: Screen<any, any, any>): void;
     abstract destroy(): void;
     beforeUpdate(dt: number) {}
     afterUpdate(dt: number) {}
