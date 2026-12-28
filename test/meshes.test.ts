@@ -42,7 +42,10 @@ function triangleAreaSum(mesh: Mesh<any>): number {
 
 describe("shape meshes", () => {
     test("RectMesh fills and outlines its rect", () => {
-        const mesh = new RectMesh(FORMAT, new Rect(new Vec2(10, 20), 100, 50));
+        const mesh = new RectMesh(
+            FORMAT,
+            new Rect(new Vec2(10, 20), new Vec2(100, 50)),
+        );
         mesh.update();
         expect(triangleAreaSum(mesh)).toBe(5000);
 

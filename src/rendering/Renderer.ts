@@ -717,7 +717,7 @@ export class Renderer {
     }
     // Temp shapes/meshes for the drawXXX methods, reused every call so
     // drawing a primitive allocates nothing (the options object aside).
-    #tempRect = new Rect(new Vec2(), 0, 0);
+    #tempRect = new Rect(new Vec2(), new Vec2());
     #tempCircle = new Circle(new Vec2(), 0);
     #tempEllipse = new Ellipse(new Vec2(), 0, 0);
     #tempPolygon = new Polygon([new Vec2(), new Vec2(), new Vec2()]);
@@ -754,7 +754,7 @@ export class Renderer {
     };
     #tempPolyline = new PolylineMesh<any>(this.defaultVertexFormat);
     #scratchMesh = new Mesh<any>(this.defaultVertexFormat, [], []);
-    #bboxRect = new Rect(new Vec2(), 0, 0);
+    #bboxRect = new Rect(new Vec2(), new Vec2());
     #scratchVec = new Vec2();
 
     /** Copy the render-modifier fields of the options into a mesh's mod. */
