@@ -1,4 +1,11 @@
-import Nova, { Color, drawDebugText, Screen, Vec2, WHITE } from "../src";
+import Nova, {
+    Color,
+    drawDebugText,
+    Screen,
+    sprite,
+    Vec2,
+    WHITE,
+} from "../src";
 import * as crew from "@kaplayjs/crew";
 
 const testText = [
@@ -14,6 +21,8 @@ game.start(
             const url = (crew as any).beanData.sprite as string;
             console.log(url);
             this.assets.load("nova:sprite", "test:bean", "img", url);
+            const bean = this.spawn([sprite("test:bean")], "game:bean");
+            bean.pos = new Vec2(100, 100);
             const r = this.GAME.gfx;
             let dt = 0;
             this.on("beforeupdate", (d) => (dt = d));
@@ -38,10 +47,6 @@ game.start(
                     opacity: 1,
                     color: WHITE,
                     pos: new Vec2(10, 10),
-                });
-                r.drawSprite({
-                    sprite: "test:bean",
-                    pos: new Vec2(100, 100),
                 });
             });
         }

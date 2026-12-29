@@ -11,8 +11,8 @@ import {
 import { EventDispatcher, Vec2, WHITE } from "@r47onfire/game-math";
 import { Assets } from "../assets/Assets";
 import { DEFAULT_COMPONENTS } from "../ecs/components/all";
-import { CompCtor } from "../ecs/components/Comp";
-import { GameObjRaw } from "../ecs/entity/GameObj";
+import { Comp, CompFactory, CompID } from "../ecs/components/Comp";
+import { EntityTypeID, GameObjRaw } from "../ecs/entity/GameObj";
 import { GameObjEvents } from "../ecs/entity/GameObjEvents";
 import { GameObj } from "../ecs/entity/GameObjType";
 import { System, SystemID } from "../ecs/systems/System";
@@ -21,7 +21,10 @@ import { InputEvents } from "../input/InputManager";
 import { InputID } from "../input/types/bindingTypes";
 import { TimeControllerEvents } from "../loop/TimeController";
 import { Holder, Registry, RegistryRegistry } from "../registry";
+import { TagId } from "../registry/Id";
+import { EntityTagDef, tagRegistryKey } from "../registry/tags";
 import { Renderer, RendererEvents } from "../rendering/Renderer";
+import { registerNovaModule } from "../scripting/novaModule";
 
 type WithObject<T> = { [K in keyof T]: [T[K], GameObj] };
 
@@ -53,6 +56,7 @@ export class ScriptingVM extends BackolonVM {
     constructor(public game: Nova) {
         super(new Importer(new IndexResolver(), []));
         for (const p of game.loadedPlugins) this.features.add(p);
+        registerNovaModule(this);
         this.game.on("loaded_plugin", (p) => this.features.add(p));
     }
     *printhook(_ctx: Context, items: unknown[]): TaskGen<void> {
@@ -91,8 +95,14 @@ export class Screen<
     readonly scripting: ScriptingVM;
     readonly rr: RegistryRegistry;
     readonly assets: Assets;
-    readonly components: Registry<CompCtor>;
+    readonly components: Registry<CompFactory>;
     readonly systems: Registry<System>;
+    /**
+     * Entity tag definitions, keyed by plain id (`#game:enemy` is stored under
+     * `game:enemy`): tag -> entity type ids + included tags. This is the only
+     * place tag membership lives; entities carry just a type id.
+     */
+    readonly entityTags: Registry<EntityTagDef>;
     readonly root: GameObjRaw;
     #unloaders: (() => void)[] = [];
     #forceStarted = false;
@@ -107,15 +117,32 @@ export class Screen<
         this.scripting = options.scripting ?? new ScriptingVM(GAME);
         this.rr = options.rr ?? new RegistryRegistry(this.modId);
         this.assets = options.assets ?? new Assets(GAME, this);
-        this.components = this.rr.getBuiltin<CompCtor>("component", {
+        this.components = this.rr.getBuiltin<CompFactory>("component", {
             synced: true,
         });
         for (const [id, ctor] of objectEntries(DEFAULT_COMPONENTS))
-            this.components.register(id, ctor);
+            if (!this.components.getList().some((e) => e.id === id))
+                this.components.register(id, ctor);
         this.systems = this.rr.getBuiltin<System>("system", { synced: true });
         this.systems.on("register", (e) => e.value.init(this));
         this.systems.on("remove", (e) => e.value.destroy());
-        this.root = new GameObjRaw(GAME as any, null as any, 0, [], []);
+        this.entityTags = this.rr.getBuiltin<EntityTagDef>("entity_tag", {
+            synced: true,
+        });
+        this.root = new GameObjRaw(
+            GAME as any,
+            null as any,
+            0,
+            [],
+            "nova:root",
+        );
+        this.root.screen = this as Screen<any, any, any>;
+        // Plugins install their per-screen state here, in one place, before
+        // preregister()/created_screen -- a new screen gets physics etc.
+        // with no manual plug and no created_screen subscription per plugin.
+        const plugins = GAME.plugins ?? [];
+        for (let i = 0; i < plugins.length; i++)
+            plugins[i]!.loadScreen?.(this as Screen<any, any, any>);
         this.preregister();
         GAME.emit("created_screen", this);
     }
@@ -129,6 +156,39 @@ export class Screen<
 
     readonly contexts: string[];
 
+    /**
+     * Define (or redefine) an entity tag: the type ids in it, plus other tags
+     * it includes transitively. Redefining takes effect immediately for every
+     * existing entity, since membership is resolved from this registry on each
+     * is()/get() call.
+     */
+    defineTag(
+        tag: TagId,
+        types: EntityTypeID[] = [],
+        includes: TagId[] = [],
+    ): void {
+        const key = tagRegistryKey(tag);
+        this.entityTags.remove(key);
+        this.entityTags.register(key, { types, includes });
+    }
+    /**
+     * Spawn an entity under root with the given type id (default
+     * "nova:entity"). Rolls back entirely if a comp's init throws.
+     */
+    spawn<T extends Comp[]>(
+        comps: [...T] = [] as unknown as [...T],
+        entityType: EntityTypeID = "nova:entity",
+    ): GameObj<T> {
+        return this.root.add(comps, entityType);
+    }
+    /** All entities matching a type id or `#tag`, recursively. */
+    get(tagOrType: TagId | EntityTypeID): GameObj[] {
+        return this.root.get(tagOrType, true);
+    }
+    /** All entities with a component, recursively. */
+    getByComp(id: CompID): GameObj[] {
+        return this.root.getByComp(id, true);
+    }
     system(id: SystemID, implementation: System): Holder<System> {
         this.systems.remove(id);
         return this.systems.register(id, implementation);

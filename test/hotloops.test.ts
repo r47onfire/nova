@@ -25,7 +25,7 @@ class Counter extends Comp {
 
 describe("hot loop iteration", () => {
     test("children added during update first update next frame", () => {
-        const root = new GameObjRaw(DUMMY_GAME, null as any, 0, [], []);
+        const root = new GameObjRaw(DUMMY_GAME, null as any, 0, []);
         const counter = new Counter();
         let added = false;
         class Adder extends Comp {
@@ -35,11 +35,11 @@ describe("hot loop iteration", () => {
             update() {
                 if (!added) {
                     added = true;
-                    root.add([counter], []);
+                    root.add([counter]);
                 }
             }
         }
-        root.add([new Adder()], []);
+        root.add([new Adder()]);
         root.update(0);
         expect(counter.updates).toBe(0);
         root.update(0);
@@ -47,9 +47,9 @@ describe("hot loop iteration", () => {
     });
 
     test("children list is a snapshot, replaced on mutation", () => {
-        const root = new GameObjRaw(DUMMY_GAME, null as any, 0, [], []);
+        const root = new GameObjRaw(DUMMY_GAME, null as any, 0, []);
         const before = root.children;
-        const child = root.add([], []);
+        const child = root.add([]);
         expect(root.children).not.toBe(before);
         expect(before.length).toBe(0);
         expect(root.children).toEqual([child]);

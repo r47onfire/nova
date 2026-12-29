@@ -274,7 +274,10 @@ class FilterTexPacker {
 
         const maxX = curEl.width,
             maxY = curEl.height;
-        const rectToAdd = new Rect(new Vec2(), paddedWidth, paddedHeight);
+        const rectToAdd = new Rect(
+            new Vec2(),
+            new Vec2(paddedWidth, paddedHeight),
+        );
         const p = rectToAdd.pos;
 
         if (paddedWidth > maxX || paddedHeight > maxY) {

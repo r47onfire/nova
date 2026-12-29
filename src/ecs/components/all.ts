@@ -1,11 +1,13 @@
-import { CompCtor, CompID } from "./Comp";
+import { BodyComp } from "./BodyComp";
+import { CompFactory, CompID } from "./Comp";
+import { script } from "./script";
+import { SpriteComp } from "./SpriteComp";
 
-/**
- * Component constructors Nova registers by default at creation. Empty for now:
- * the first defaults land with the physics/pos components.
- */
+/** Component factories Nova registers by default on every screen. */
 export const DEFAULT_COMPONENTS: Readonly<
-    Record<CompID & `nova:${string}`, CompCtor>
+    Record<CompID & `nova:${string}`, CompFactory>
 > = {
-    // TODO
+    "nova:sprite": SpriteComp,
+    "nova:body": BodyComp,
+    "nova:script": script,
 };

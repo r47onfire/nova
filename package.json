@@ -27,7 +27,7 @@
     "license": "AGPL-3.0-only",
     "devDependencies": {
         "@happy-dom/global-registrator": "^21.0.4",
-        "@kaplayjs/crew": "^2.1.0",
+        "@kaplayjs/crew": "^2.2.0",
         "@types/bun": "^1.5.0",
         "@types/node": "^26.6.12",
         "bun-plugin-glsl": "^0.2.2",
@@ -41,7 +41,7 @@
         "@r47onfire/lyra": "file:backolon/lyra",
         "lib0": "^0.2.121",
         "sloink": "github:dragoncoder047/sloink",
-        "typebox": "^1.4.12"
+        "typebox": "^1.4.13"
     },
     "trustedDependencies": [
         "@r47onfire/game-math",

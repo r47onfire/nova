@@ -17,8 +17,9 @@ export type Id<R extends string = string> = `${string}:${string}` & {
 
 /**
  * A registry tag id: `"#namespace:path"`. Tags name data-defined sets of
- * entries in a registry (see tags.ts). The `#` spelling is reserved for
- * registry tags; per-object labels are plain {@link Id}s.
+ * entries in a registry (see tags.ts); the `#` is reference syntax, the tag
+ * itself registers under the plain id. Entities carry no tags of their own,
+ * only a type id -- `is("#game:enemy")` consults the tag registry.
  */
 export type TagId<R extends string = string> = `#${string}:${string}` & {
     readonly __registry?: R;

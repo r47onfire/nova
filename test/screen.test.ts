@@ -11,6 +11,7 @@ const DUMMY_GAME = {
         (this.decoders[target] ??= {})[name] = decoder;
     },
     loadedPlugins: new Set(),
+    plugins: [],
 } as any as Nova;
 
 test("screen owns registries, scripting VM, and unloads on close", () => {

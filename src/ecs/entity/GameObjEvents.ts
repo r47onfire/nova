@@ -17,8 +17,8 @@ export interface GameObjEvents {
     drawinspect: Renderer;
     /**
      * Triggered when object is added. NOTE: unlike KARLA, this event is sent
-     * _before_ all components and tags are added; then the "use"/"tag" event
-     * fires for those.
+     * _before_ all components are added; then the "use" event fires for those.
+     * The entity type is already set.
      */
     add: void;
     /** Triggered when object is destroyed */
@@ -27,10 +27,6 @@ export interface GameObjEvents {
     use: string;
     /** Triggered when component is unused */
     unuse: string;
-    /** Triggered when tag is added */
-    tag: string;
-    /** Triggered when tag is removed */
-    untag: string;
     /**
      * Triggered when the object starts ticking, either from being directly
      * unpaused or a parent being unpaused

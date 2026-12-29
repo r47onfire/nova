@@ -22,6 +22,12 @@ export * from "./config/ConfigOption";
 export * from "./config/ModRecord";
 export * from "./Plugin";
 export * from "./rendering/debugText";
+export * from "./ecs/components/BodyComp";
+export * from "./ecs/components/script";
+export * from "./ecs/components/SpriteComp";
+export * from "./ecs/systems/PhysicsSystem";
+export * from "./ecs/systems/physicsPlugin";
+export * from "./scripting/novaModule";
 
 export interface NovaOptions
     extends RendererOptions, InputManagerOptions, TimeControllerOptions {
@@ -112,6 +118,13 @@ export default class Nova extends EventDispatcher<GlobalEvents> {
     }
     loadedPlugins = new Set<string>();
     /**
+     * Every plugged plugin, in plug order. Screen's constructor runs each
+     * plugin's loadScreen hook, so per-screen state (physics system, ...) is
+     * installed by the screen itself rather than by every plugin subscribing to
+     * created_screen and replaying existing screens.
+     */
+    readonly plugins: NovaPlugin[] = [];
+    /**
      * Asset decoders scoped under their target registry:
      * decoders["nova:sprite"]["img"]. Provided by core and by plugins.
      */
@@ -127,7 +140,24 @@ export default class Nova extends EventDispatcher<GlobalEvents> {
     plug(plugin: NovaPlugin) {
         if (this.loadedPlugins.has(plugin.id)) return;
         this.loadedPlugins.add(plugin.id);
-        plugin.load(this);
+        this.plugins.push(plugin);
+        try {
+            plugin.load(this);
+            // Screens created from now on install this in their constructor;
+            // screens that already exist (including the dummy root) get it
+            // here, so plugging late works the same as plugging early.
+            const screens = this.screens;
+            for (let i = 0; i < screens.length; i++)
+                plugin.loadScreen?.(screens[i]!);
+        } catch (e) {
+            // A plugin that failed to load is not loaded: unrecord it so it
+            // can be plugged again. Screens it already installed on keep
+            // that state; loadScreen must be idempotent per screen.
+            this.loadedPlugins.delete(plugin.id);
+            const i = this.plugins.indexOf(plugin);
+            if (i >= 0) this.plugins.splice(i, 1);
+            throw e;
+        }
         this.emit("loaded_plugin", plugin.id);
     }
     /** Start running with the given screen. */
@@ -222,7 +252,7 @@ export default class Nova extends EventDispatcher<GlobalEvents> {
                     i++
                 )
                     list[i]!.value.beforeDraw(r);
-                // TODO: transform root, draw root
+                this.screen.root.drawTree(r);
                 for (
                     let i = 0, list = this.screen.systems.getList();
                     i < list.length;

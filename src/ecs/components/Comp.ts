@@ -19,6 +19,13 @@ export type CompID = Id<"nova:component">;
  */
 export type CompCtor = new (...args: any[]) => Comp;
 
+/**
+ * What the component registry stores: a constructor, or a plain factory
+ * function returning a Comp (e.g. `script(fn)` needs no wrapper class). Callers
+ * making a comp by id must handle both -- see novaModule's comp().
+ */
+export type CompFactory = CompCtor | ((...args: any[]) => Comp);
+
 export abstract class Comp {
     constructor(
         public id: CompID,
