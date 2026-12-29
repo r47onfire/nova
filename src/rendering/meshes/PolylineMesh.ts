@@ -1,5 +1,4 @@
-import { Color, Vec2 } from "@r47onfire/game-math";
-import { StringMatrix } from "../../utils/types";
+import { Color, StringMatrix, Vec2 } from "@r47onfire/game-math";
 import { RenderModifiers } from "../RenderModifiers";
 import { VertexFormat } from "../vertex";
 import { Mesh } from "./Mesh";

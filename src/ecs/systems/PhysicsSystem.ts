@@ -1,4 +1,15 @@
-import { Body, BVHTree, deg2rad, Degrees, rad2deg, Radians, Vec2, Vec2_copy, World } from "@r47onfire/game-math";
+import {
+    Body,
+    BVHTree,
+    deg2rad,
+    Degrees,
+    monkeypatch,
+    rad2deg,
+    Radians,
+    Vec2,
+    Vec2_copy,
+    World,
+} from "@r47onfire/game-math";
 import { BodyComp } from "../components/BodyComp";
 import { GameObj } from "../entity/GameObjType";
 import { ComponentSystem } from "./System";
@@ -46,7 +57,7 @@ const syncedVec2 = (x: number, y: number, onChange: () => void): Vec2 => {
 /**
  * Owns a game-math World for a screen and the bodies of every entity with
  * nova:body. Steps on fixed tick. Entity pos/angle and body pos/theta are
- * monkeypatched accessors over one shared storage (see syncedVec2), so
+ * monkeypatch()ed accessors over one shared storage (see syncedVec2), so
  * teleporting either side moves both, immediately; cleanup restores plain
  * fields on both, holding the final values. Angles are radians on both sides.
  * Scale/skew are not synced, and body pos is world space: keep body entities
@@ -55,6 +66,7 @@ const syncedVec2 = (x: number, y: number, onChange: () => void): Vec2 => {
 export class PhysicsSystem extends ComponentSystem<BodyComp> {
     readonly world: World<GameObj>;
     #bodyCount = 0;
+    #restores = new Map<GameObj, (() => void)[]>();
     constructor(gravity = new Vec2(0, 980)) {
         super("nova:body");
         this.world = new World({
@@ -97,34 +109,29 @@ export class PhysicsSystem extends ComponentSystem<BodyComp> {
             angle,
             userData: obj,
         });
-        Object.defineProperties(obj, {
-            pos: {
+        // monkeypatch() (game-math) installs the accessors and returns
+        // restorers; watch() alone cannot do this -- it only intercepts
+        // assignment, cannot transform deg<->rad, and cannot keep
+        // entity.pos === body.pos identity over the shared storage.
+        const restores = [
+            monkeypatch(obj, "pos", () => ({
                 get: () => pos,
                 set: (p: Vec2) => Vec2_copy(p, pos),
-                configurable: true,
-                enumerable: true,
-            },
-            angle: {
+            })),
+            monkeypatch(obj, "angle", () => ({
                 get: () => rad2deg(angle),
-                set: (angle: Degrees) => setAngle(deg2rad(angle)),
-                configurable: true,
-                enumerable: true,
-            },
-        });
-        Object.defineProperties(body, {
-            pos: {
+                set: (a: Degrees) => setAngle(deg2rad(a)),
+            })),
+            monkeypatch(body, "pos", () => ({
                 get: () => pos,
                 set: (p: Vec2) => Vec2_copy(p, pos),
-                configurable: true,
-                enumerable: true,
-            },
-            theta: {
+            })),
+            monkeypatch(body, "theta", () => ({
                 get: () => angle,
                 set: setAngle,
-                configurable: true,
-                enumerable: true,
-            },
-        });
+            })),
+        ];
+        this.#restores.set(obj, restores);
         try {
             this.addBody(body);
         } catch (e) {
@@ -144,19 +151,16 @@ export class PhysicsSystem extends ComponentSystem<BodyComp> {
     }
     /** Unpatch entity/body accessors, leaving final values in plain fields. */
     #restore(obj: GameObj<BodyComp>, body: Body<GameObj>) {
-        const pos = obj.pos;
+        const x = obj.pos.x;
+        const y = obj.pos.y;
         const angle = obj.angle;
-        const x = pos.x;
-        const y = pos.y;
-        // Deleting the own accessors exposes GameObj's prototype pos/angle
-        // again; assigning through them copies the final values in (and
-        // dirties the transform). The body gets plain data fields back.
-        delete (obj as any).pos;
-        delete (obj as any).angle;
+        const restores = this.#restores.get(obj) ?? [];
+        this.#restores.delete(obj);
+        for (let i = restores.length - 1; i >= 0; i--) restores[i]!();
+        // Restoring exposes Bone's prototype pos/angle again; assigning
+        // through them copies the final values in (and dirties transform).
         obj.pos = new Vec2(x, y);
         obj.angle = angle;
-        delete (body as any).pos;
-        delete (body as any).theta;
         body.pos = new Vec2(x, y);
         body.theta = deg2rad(angle);
     }

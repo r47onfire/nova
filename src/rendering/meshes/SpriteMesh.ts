@@ -1,7 +1,7 @@
-import { StringMatrix } from "../../utils/types";
+import { StringMatrix } from "@r47onfire/game-math";
+import type { Renderer } from "../Renderer";
 import { RenderModifiers } from "../RenderModifiers";
 import { SpriteID } from "../Sprite";
-import type { Renderer } from "../Renderer";
 import { VertexFormat } from "../vertex";
 import { Mesh } from "./Mesh";
 

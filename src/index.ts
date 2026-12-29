@@ -1,6 +1,7 @@
 import { COLOR_BLUE, EventDispatcher } from "@r47onfire/game-math";
 import { last } from "lib0/array";
 import { Screen, ScreenEvents } from "./app/Screen";
+import { Decoder, DecoderName, DecoderTarget } from "./assets/Assets";
 import { ConfigOption } from "./config/ConfigOption";
 import { ModRecord } from "./config/ModRecord";
 import {
@@ -10,8 +11,7 @@ import {
 import { System, type SystemID } from "./ecs/systems/System";
 import { InputManager, InputManagerOptions } from "./input/InputManager";
 import { InputID } from "./input/types/bindingTypes";
-import { TimeController, TimeControllerOptions } from "./loop/TimeController";
-import { Decoder, DecoderName, DecoderTarget } from "./assets/Assets";
+import { TimeController, TimeControllerEvents, TimeControllerOptions } from "./loop/TimeController";
 import { NovaPlugin } from "./Plugin";
 import { Holder, Registry, RegistryRegistry } from "./registry";
 import { Renderer, RendererOptions } from "./rendering/Renderer";
@@ -20,13 +20,17 @@ export * from "./app";
 export * from "./assets/Assets";
 export * from "./config/ConfigOption";
 export * from "./config/ModRecord";
-export * from "./Plugin";
-export * from "./rendering/debugText";
 export * from "./ecs/components/BodyComp";
 export * from "./ecs/components/script";
 export * from "./ecs/components/SpriteComp";
-export * from "./ecs/systems/PhysicsSystem";
+export * from "./ecs/entity/Actor";
+export * from "./ecs/entity/Bone";
+export * from "./ecs/entity/GameObj";
+export * from "./ecs/entity/GameObjType";
 export * from "./ecs/systems/physicsPlugin";
+export * from "./ecs/systems/PhysicsSystem";
+export * from "./Plugin";
+export * from "./rendering/debugText";
 export * from "./scripting/novaModule";
 
 export interface NovaOptions
@@ -41,10 +45,14 @@ export interface NovaOptions
     plugins?: NovaPlugin[];
 }
 
-export interface GlobalEvents {
+export interface GlobalEvents extends TimeControllerEvents {
     error: any;
     created_screen: Screen<any, any, any>;
     loaded_plugin: string;
+    /** Runs with the index of the gamepad that was connected */
+    gamepadconnected: number;
+    /** Runs with the index of the gamepad that was disconnected */
+    gamepaddisconnected: number;
 }
 
 export default class Nova extends EventDispatcher<GlobalEvents> {

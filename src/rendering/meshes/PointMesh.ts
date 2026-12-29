@@ -1,5 +1,4 @@
-import { Point, Vec2 } from "@r47onfire/game-math";
-import { StringMatrix } from "../../utils/types";
+import { Point, StringMatrix, Vec2 } from "@r47onfire/game-math";
 import { FanShapeMesh } from "./FanShapeMesh";
 
 /** Draws a {@link Point} shape as a small disc. */

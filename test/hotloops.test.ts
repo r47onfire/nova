@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import Nova from "../src";
 import { Comp } from "../src/ecs/components/Comp";
-import { GameObjRaw } from "../src/ecs/entity/GameObj";
+import { Bone } from "../src/ecs/entity/Bone";
 import {
     GameObjVersionManager,
     TRANSFORM_VERSION_MANAGER_SYMBOL,
@@ -25,7 +25,7 @@ class Counter extends Comp {
 
 describe("hot loop iteration", () => {
     test("children added during update first update next frame", () => {
-        const root = new GameObjRaw(DUMMY_GAME, null as any, 0, []);
+        const root = new Bone(DUMMY_GAME, null as any, 0, []);
         const counter = new Counter();
         let added = false;
         class Adder extends Comp {
@@ -47,7 +47,7 @@ describe("hot loop iteration", () => {
     });
 
     test("children list is a snapshot, replaced on mutation", () => {
-        const root = new GameObjRaw(DUMMY_GAME, null as any, 0, []);
+        const root = new Bone(DUMMY_GAME, null as any, 0, []);
         const before = root.children;
         const child = root.add([]);
         expect(root.children).not.toBe(before);

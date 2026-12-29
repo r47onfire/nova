@@ -46,10 +46,6 @@ export interface InputEvents<
     inputpoint: [TPointer, Vec2];
     /** Runs when a text input key is pressed */
     inputkey: string;
-    /** Runs with the index of the gamepad that was connected */
-    gamepadconnected: number;
-    /** Runs with the index of the gamepad that was disconnected */
-    gamepaddisconnected: number;
 }
 
 /**

@@ -11,6 +11,7 @@ import { boxBody } from "../ecs/components/BodyComp";
 import { Comp, CompID } from "../ecs/components/Comp";
 import { script } from "../ecs/components/script";
 import { sprite } from "../ecs/components/SpriteComp";
+import { Actor } from "../ecs/entity/Actor";
 import { EntityTypeID } from "../ecs/entity/GameObj";
 import { GameObj } from "../ecs/entity/GameObjType";
 import { NovaError } from "../errors";
@@ -58,6 +59,17 @@ export const entityHandle = (obj: GameObj) => ({
     destroy: () => obj.destroy(),
     add: (comps: Comp[] = [], entityType?: EntityTypeID) =>
         entityHandle(obj.add(comps ?? [], entityType)),
+    // Actor-only (undefined on plain Bones): model/animation/state.
+    // play: obj instanceof Actor ? (name: string) => obj.play(name) : undefined,
+    // set_state:
+    //     obj instanceof Actor ? (name: string) => obj.setState(name) : undefined,
+    bone:
+        obj instanceof Actor
+            ? (name: string) => {
+                  const b = obj.bones.get(name);
+                  return b ? entityHandle(b as unknown as GameObj) : undefined;
+              }
+            : undefined,
 });
 
 export const registerNovaModule = (vm: ScriptingVM) => {
@@ -89,6 +101,65 @@ export const registerNovaModule = (vm: ScriptingVM) => {
             twoArgs("comps", "entity_type"),
             "Spawn an entity under the current screen root, with a type id.",
         ),
+        // actor: new Builtin(
+        //     (_ctx, modelFn: any, entityType?: any) => {
+        //         // Model script builds skeleton/animations/states through
+        //         // the declarative builder API; it runs synchronously here.
+        //         const obj = screen().actor([], entityType, (actor, api) => {
+        //             vm.call(
+        //                 modelFn,
+        //                 undefined,
+        //                 [
+        //                     entityHandle(actor as unknown as GameObj),
+        //                     {
+        //                         bone: (
+        //                             name: string,
+        //                             parent?: string,
+        //                             comps: Comp[] = [],
+        //                             pos?: Vec2,
+        //                         ) =>
+        //                             entityHandle(
+        //                                 api.bone(
+        //                                     name,
+        //                                     parent ?? undefined,
+        //                                     comps ?? [],
+        //                                     pos ?? undefined,
+        //                                 ) as unknown as GameObj,
+        //                             ),
+        //                         animation: (name: string, anim: any) =>
+        //                             api.animation(name, anim),
+        //                         state: (name: string, def: any) =>
+        //                             api.state(name, {
+        //                                 animation: def?.animation,
+        //                                 onEnter: def?.on_enter
+        //                                     ? () =>
+        //                                           vm.call(
+        //                                               def.on_enter,
+        //                                               undefined,
+        //                                               [],
+        //                                               vm.builtins,
+        //                                           )
+        //                                     : undefined,
+        //                             }),
+        //                         on: (event: string, fn: any) =>
+        //                             api.on(event, (arg: any) =>
+        //                                 vm.call(
+        //                                     fn,
+        //                                     undefined,
+        //                                     [arg],
+        //                                     vm.builtins,
+        //                                 ),
+        //                             ),
+        //                     },
+        //                 ],
+        //                 vm.builtins,
+        //             );
+        //         });
+        //         return entityHandle(obj as unknown as GameObj);
+        //     },
+        //     twoArgs("model", "entity_type"),
+        //     "Spawn an Actor under root; model(actor, api) builds bones/animations/states.",
+        // ),
         comp: new Builtin(
             (_ctx, id: any, args: any) => makeComp(id, args ?? []),
             twoArgs("id", "args"),

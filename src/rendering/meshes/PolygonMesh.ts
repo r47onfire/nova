@@ -1,5 +1,4 @@
-import { Polygon, triangulate, Vec2 } from "@r47onfire/game-math";
-import { StringMatrix } from "../../utils/types";
+import { Polygon, StringMatrix, triangulate, Vec2 } from "@r47onfire/game-math";
 import { ShapeMesh } from "./ShapeMesh";
 
 /**

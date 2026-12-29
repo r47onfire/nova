@@ -1,8 +1,16 @@
-import { MergeObject } from "../../utils/types";
+import { MergeObject } from "@r47onfire/game-math";
 import { Comp } from "../components/Comp";
-import { GameObjRaw } from "./GameObj";
+import { Actor } from "./Actor";
+import { Bone } from "./Bone";
 
-export type GameObj<T = unknown> = GameObjRaw & MergeComps<T>;
+/**
+ * An entity with component fields merged in: GameObj<SpriteComp|BodyComp> has
+ * .sprite and .body. add()/spawn() infer the union from the comp tuple
+ * (GameObj<T[number]>, Kaplay-style), so fields are actually surfaced.
+ */
+export type GameObj<T = unknown> = Bone & MergeComps<T>;
+/** An Actor with component fields merged in. */
+export type ActorObj<T = unknown> = Actor & MergeComps<T>;
 
 type MergeComps<T> = MergeObject<StripCompTypes<T>>;
 type StripCompTypes<T> = {

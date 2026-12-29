@@ -3,6 +3,8 @@ import {
     Color,
     COLOR_BLACK,
     CompoundShape,
+    deepEqual,
+    Degrees,
     Ellipse,
     Line,
     M23_IDENTITY,
@@ -33,8 +35,8 @@ import { isNumber } from "lib0/function";
 import { min } from "lib0/math";
 import Nova from "..";
 import { Registry } from "../registry";
-import { deepEqual } from "../utils";
 import { DefaultVertex, makeDefaultVertexFormat } from "./defaultVertexFormat";
+import { DrawTextOpt, Font, FontFormat, vectorFontFormat } from "./FontFormat";
 import { FrameBuffer } from "./FrameBuffer";
 import {
     CircleMesh,
@@ -57,9 +59,7 @@ import {
     UniformEntry,
     UniformType,
 } from "./Shader";
-import { DrawTextOpt, FontFormat, vectorFontFormat } from "./FontFormat";
 import { SpriteID } from "./Sprite";
-import { Font } from "./FontFormat";
 import { Stencil } from "./stencil";
 import { TexPacker, TexRegion } from "./TexPacker";
 import { TexFilter, Texture, TexWrapMode } from "./Texture";
@@ -148,7 +148,7 @@ export interface DrawOpt extends RenderModifiers {
     /** Scale factor, uniform or per-axis. */
     scale?: number | Vec2;
     /** Rotation in degrees, around `pos`. */
-    angle?: number;
+    angle?: Degrees;
     /**
      * Which point of the shape's bounding box `pos` refers to, -1..1 per axis
      * (-1,-1 is topleft, 0,0 is center). Without an anchor, `pos` is a plain
@@ -871,7 +871,7 @@ export class Renderer {
         ellipse.center.x = ellipse.center.y = 0;
         ellipse.radiusX = opt.radiusX;
         ellipse.radiusY = opt.radiusY;
-        ellipse.angle = 0;
+        ellipse.angle = 0 as Degrees;
         this.drawShape(ellipse, opt);
     }
 

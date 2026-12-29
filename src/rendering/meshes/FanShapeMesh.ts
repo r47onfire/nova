@@ -1,6 +1,5 @@
-import { clamp, Shape, Vec2 } from "@r47onfire/game-math";
+import { clamp, Shape, StringMatrix, Vec2 } from "@r47onfire/game-math";
 import { ceil, max } from "lib0/math";
-import { StringMatrix } from "../../utils/types";
 import { ShapeMesh } from "./ShapeMesh";
 
 /**

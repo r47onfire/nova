@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { deg2rad, Degrees, Mat23, Mat23_copyFrom, rad2deg, Radians, Vec2 } from "@r47onfire/game-math";
+import {
+    deg2rad,
+    Degrees,
+    Mat23,
+    Mat23_copyFrom,
+    rad2deg,
+    Radians,
+    Vec2,
+} from "@r47onfire/game-math";
 import Nova from "../src";
 import { Screen } from "../src/app/Screen";
 import { boxBody } from "../src/ecs/components/BodyComp";
@@ -283,7 +291,7 @@ test("physics plugin auto-installs per screen; late plug installs too", () => {
 test("body pos/angle sync both ways, teleport works, cleanup restores", () => {
     const { screen } = makeGame([physicsPlugin()]);
     const e = screen.spawn([boxBody(20, 20)]);
-    const body = e.body;
+    const body = e.body!;
     e.pos = new Vec2(500, 300);
     expect(body.pos.x).toBe(500);
     expect(body.pos.y).toBe(300);
@@ -298,7 +306,7 @@ test("body pos/angle sync both ways, teleport works, cleanup restores", () => {
     expect(body.theta).toBe(deg2rad(1.2 as Degrees));
     body.theta = 0.5 as Radians;
     expect(e.angle).toBe(rad2deg(0.5 as Radians));
-    body.setTransform(new Vec2(7, 8), 0.25);
+    body.setTransform(new Vec2(7, 8), 0.25 as Radians);
     expect(e.pos.x).toBe(7);
     expect(e.angle).toBe(rad2deg(0.25 as Radians));
 

@@ -33,7 +33,7 @@
         "bun-plugin-glsl": "^0.2.2",
         "fake-indexeddb": "^6.2.9",
         "happy-dom": "^21.0.4",
-        "nodemon": "^3.1.14"
+        "nodemon": "^3.1.15"
     },
     "dependencies": {
         "@r47onfire/backolon": "file:backolon",

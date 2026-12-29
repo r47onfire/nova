@@ -1,5 +1,4 @@
-import { Ellipse, Vec2 } from "@r47onfire/game-math";
-import { StringMatrix } from "../../utils/types";
+import { Ellipse, StringMatrix, Vec2 } from "@r47onfire/game-math";
 import { FanShapeMesh } from "./FanShapeMesh";
 
 /** Draws an {@link Ellipse} shape, honoring its angle. */

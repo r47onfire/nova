@@ -1,5 +1,5 @@
+import { UniqueTuple } from "@r47onfire/game-math";
 import type { Id } from "../../registry/Id";
-import { UniqueTuple } from "../../utils/types";
 import type { InputManager } from "../InputManager";
 import { GamepadButton, GamepadStick } from "./Gamepad";
 import { Key } from "./Keys";

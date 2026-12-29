@@ -1,4 +1,4 @@
-import { Strip } from "../../utils/types";
+import { StripPrefix, StripSuffix } from "@r47onfire/game-math";
 
 export const GAMEPAD_BUTTONS = [
     "gamepad/north",
@@ -49,6 +49,11 @@ export enum GamepadType {
     NINTENDO,
     STEAM,
 }
+
+type Strip<P extends string, T extends string> = StripPrefix<
+    P,
+    StripSuffix<T, `:${number}`>
+>;
 
 export type GamepadMapping = {
     vidPid: [vid: number, pids?: number[]];

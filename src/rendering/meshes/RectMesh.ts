@@ -1,5 +1,4 @@
-import { Rect, Vec2, Vec2_set } from "@r47onfire/game-math";
-import { StringMatrix } from "../../utils/types";
+import { Rect, StringMatrix, Vec2, Vec2_set } from "@r47onfire/game-math";
 import { ShapeMesh } from "./ShapeMesh";
 
 /** Draws a {@link Rect} shape. */

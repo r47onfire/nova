@@ -12,14 +12,15 @@ import { EventDispatcher, Vec2, WHITE } from "@r47onfire/game-math";
 import { Assets } from "../assets/Assets";
 import { DEFAULT_COMPONENTS } from "../ecs/components/all";
 import { Comp, CompFactory, CompID } from "../ecs/components/Comp";
-import { EntityTypeID, GameObjRaw } from "../ecs/entity/GameObj";
+import { Actor } from "../ecs/entity/Actor";
+import { Bone } from "../ecs/entity/Bone";
+import { EntityTypeID } from "../ecs/entity/GameObj";
 import { GameObjEvents } from "../ecs/entity/GameObjEvents";
-import { GameObj } from "../ecs/entity/GameObjType";
+import { ActorObj, GameObj } from "../ecs/entity/GameObjType";
 import { System, SystemID } from "../ecs/systems/System";
 import type Nova from "../index";
 import { InputEvents } from "../input/InputManager";
 import { InputID } from "../input/types/bindingTypes";
-import { TimeControllerEvents } from "../loop/TimeController";
 import { Holder, Registry, RegistryRegistry } from "../registry";
 import { TagId } from "../registry/Id";
 import { EntityTagDef, tagRegistryKey } from "../registry/tags";
@@ -36,7 +37,6 @@ export interface ScreenEvents<
 >
     extends
         RendererEvents,
-        TimeControllerEvents,
         WithObject<GameObjEvents>,
         InputEvents<TButton, TStick, TPointer> {
     loaded: void;
@@ -103,7 +103,7 @@ export class Screen<
      * place tag membership lives; entities carry just a type id.
      */
     readonly entityTags: Registry<EntityTagDef>;
-    readonly root: GameObjRaw;
+    readonly root: Bone;
     #unloaders: (() => void)[] = [];
     #forceStarted = false;
 
@@ -129,13 +129,7 @@ export class Screen<
         this.entityTags = this.rr.getBuiltin<EntityTagDef>("entity_tag", {
             synced: true,
         });
-        this.root = new GameObjRaw(
-            GAME as any,
-            null as any,
-            0,
-            [],
-            "nova:root",
-        );
+        this.root = new Bone(GAME as any, null as any, 0, [], "nova:root");
         this.root.screen = this as Screen<any, any, any>;
         // Plugins install their per-screen state here, in one place, before
         // preregister()/created_screen -- a new screen gets physics etc.
@@ -178,8 +172,30 @@ export class Screen<
     spawn<T extends Comp[]>(
         comps: [...T] = [] as unknown as [...T],
         entityType: EntityTypeID = "nova:entity",
-    ): GameObj<T> {
+    ): GameObj<T[number]> {
         return this.root.add(comps, entityType);
+    }
+    /**
+     * Spawn an Actor (model/animation entity) directly under root -- the only
+     * place Actors may live. Model is a declarative object or a builder
+     * function; from Backolon, nova:game actor(fn) passes a script.
+     */
+    actor<T extends Comp[]>(
+        comps: [...T] = [] as unknown as [...T],
+        entityType: EntityTypeID = "nova:actor",
+        model?: unknown,
+    ): ActorObj<T[number]> {
+        const obj = new Actor(
+            this.GAME as any,
+            this.root as unknown as GameObj,
+            // id counter lives on GameObjRaw; root.add would make a Bone
+            Bone.nextId(),
+            comps,
+            entityType,
+            model,
+        );
+        obj.screen = this as Screen<any, any, any>;
+        return obj as ActorObj<T[number]>;
     }
     /** All entities matching a type id or `#tag`, recursively. */
     get(tagOrType: TagId | EntityTypeID): GameObj[] {

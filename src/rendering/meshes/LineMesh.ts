@@ -1,5 +1,4 @@
-import { Line, Vec2 } from "@r47onfire/game-math";
-import { StringMatrix } from "../../utils/types";
+import { Line, StringMatrix, Vec2 } from "@r47onfire/game-math";
 import { ShapeMesh } from "./ShapeMesh";
 
 /**

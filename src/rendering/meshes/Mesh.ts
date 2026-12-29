@@ -1,6 +1,5 @@
-import { Color, cos, sin, Vec2 } from "@r47onfire/game-math";
+import { Color, cos, sin, StringMatrix, Vec2 } from "@r47onfire/game-math";
 import { ceil, max, sqrt } from "lib0/math";
-import { StringMatrix } from "../../utils/types";
 import { DefaultVertex } from "../defaultVertexFormat";
 import type { Renderer } from "../Renderer";
 import { RenderModifiers } from "../RenderModifiers";

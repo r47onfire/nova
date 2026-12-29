@@ -1,6 +1,7 @@
 import {
     Circle,
     Color,
+    Degrees,
     Ellipse,
     Line,
     Point,
@@ -11,6 +12,7 @@ import {
 import { describe, expect, test } from "bun:test";
 import { parseId } from "../src/registry/Id";
 import { parseBBCodeText } from "../src/rendering/bbcode";
+import { glyphSpriteId } from "../src/rendering/FontFormat";
 import {
     CircleMesh,
     EllipseMesh,
@@ -22,7 +24,6 @@ import {
     SpriteMesh,
 } from "../src/rendering/meshes";
 import { Mesh } from "../src/rendering/meshes/Mesh";
-import { glyphSpriteId } from "../src/rendering/FontFormat";
 
 const FORMAT = [] as never;
 
@@ -72,7 +73,7 @@ describe("shape meshes", () => {
     test("EllipseMesh honoring angle keeps area", () => {
         const mesh = new EllipseMesh(
             FORMAT,
-            new Ellipse(new Vec2(), 20, 10, 45),
+            new Ellipse(new Vec2(), 20, 10, 45 as Degrees),
         );
         mesh.segments = 64;
         mesh.update();
