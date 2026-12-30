@@ -11,7 +11,11 @@ import {
 import { System, type SystemID } from "./ecs/systems/System";
 import { InputManager, InputManagerOptions } from "./input/InputManager";
 import { InputID } from "./input/types/bindingTypes";
-import { TimeController, TimeControllerEvents, TimeControllerOptions } from "./loop/TimeController";
+import {
+    TimeController,
+    TimeControllerEvents,
+    TimeControllerOptions,
+} from "./loop/TimeController";
 import { NovaPlugin } from "./Plugin";
 import { Holder, Registry, RegistryRegistry } from "./registry";
 import { Renderer, RendererOptions } from "./rendering/Renderer";

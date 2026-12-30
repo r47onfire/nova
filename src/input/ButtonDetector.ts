@@ -17,7 +17,7 @@ export class ButtonDetector<TButton extends InputID> {
     bind(button: TButton, bindings: ButtonCombo[]) {
         // clear out old binding
         const modsToClear = new Set<Input>();
-        for (var { 0: check, 1: btns } of this.#committers.values()) {
+        for (const { 0: check, 1: btns } of this.#committers.values()) {
             for (let i = 0; i < btns.length; i++) {
                 if (btns[i]![0] !== button) continue;
                 const mods = btns[i]![1];
