@@ -59,10 +59,11 @@ export class Animator<O, N> {
         );
         for (let i = 0; i < animations.length; i++) {
             const animation = animations[i]!;
+            // TODO: if animation is done but sticky, and another animation is driving the value with a nonzero weight, stop this animation now
             if (shadowed.has(animation.name)) continue;
             const results = animation.update(dt);
             for (let j = 0; j < results.length; j++) {
-                const { 0: key, 1: value, 2: weight } = results[i]!;
+                const { 0: key, 1: value, 2: weight } = results[j]!;
                 byKey.getOrInsertComputed(key, newBucket).push([value, weight]);
             }
         }
@@ -82,6 +83,7 @@ enum AnimState {
     STOPPED,
     RUNNING,
     PAUSED,
+    FINISHED_STICKY, // TODO: use this
 }
 
 export class Anim<O, N> {
@@ -247,25 +249,32 @@ export class AnimChannel<O, N extends keyof O> {
     ] {
         const { keyframes, duration, loops, direction } = this;
         const count = keyframes.length;
-        const maxIndex = count - 1;
         // Check how many loops we've made
         const loopCount = t / duration;
         if (loopCount < loops) {
             // Split looped and actual time
-            let p = t - Math.trunc(loopCount * duration);
+            let p = t - Math.trunc(loopCount) * duration;
             // Reverse if needed
             if (
                 direction == "reverse" ||
                 (direction == "pingpong" && loopCount & 1)
             )
                 p = duration - p;
-            for (let i = 0; i < maxIndex - 1; i++) {
+            for (let i = 0, j = 1; i < count; i++, j++) {
                 // TODO: verify this behaves sanely at endpoints
                 const k = keyframes[i]!;
                 const d = k.duration;
                 if (p < d) {
-                    return [k, keyframes[i + 1]!, p / d, false];
+                    return [
+                        k,
+                        keyframes[
+                            j === count ? (loopCount + 1 === loops ? i : 0) : j
+                        ]!,
+                        p / d,
+                        false,
+                    ];
                 }
+                p -= d;
             }
         }
         return [last(keyframes), last(keyframes), 0, true];
