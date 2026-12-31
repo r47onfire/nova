@@ -8,6 +8,11 @@ import {
     scalarChannel,
     vec2Channel,
     relativeVec2Add,
+    mixScalar,
+    mixScalarRemainder,
+    scalarRemainderMixer,
+    smoothingSetterMixer,
+    scalarSetter,
 } from "../src/animations/index";
 
 type Obj = { x: number; frame: number; pos: Vec2 };
@@ -41,7 +46,7 @@ describe("animations", () => {
         expect(r[1]).toEqual([3, 1]);
     });
 
-    test("blending weights, remainder from base", () => {
+    test("blending weights normalized (relative influence)", () => {
         const obj = makeObj();
         const a = new Anim<Obj, string, readonly ["x"]>("a", [
             scalarChannel("x", [[10, 110]], { weight: 0.5 }),
@@ -52,8 +57,8 @@ describe("animations", () => {
         const animator = new Animator<Obj, string>([a, b]);
         animator.play("a");
         animator.update(obj, 0);
-        // 0.5 weight toward 110, remainder base 10: 60
-        expect(obj.x).toBe(60);
+        // normalized: single driver at any weight is full pose
+        expect(obj.x).toBe(110);
         animator.play("b");
         animator.update(obj, 0);
         // equal weights normalize: (110+210)/2
@@ -262,5 +267,66 @@ describe("animations", () => {
         animator.pause("a");
         animator.update(obj, 10);
         expect(obj.x).toBe(50);
+    });
+
+    test("mixers: empty -> base, all-zero equal weight, remainder alternative", () => {
+        expect(mixScalar([], 10)).toBe(10);
+        expect(
+            mixScalar(
+                [
+                    [100, 0],
+                    [200, 0],
+                ],
+                10,
+            ),
+        ).toBe(150);
+        expect(mixScalar([[110, 0.5]], 10)).toBe(110);
+        // remainder: weight is absolute influence against base (fade-in)
+        expect(mixScalarRemainder([[110, 0.5]], 10)).toBe(60);
+        expect(mixScalarRemainder([], 10)).toBe(10);
+        expect(
+            mixScalarRemainder(
+                [
+                    [100, 0],
+                    [200, 0],
+                ],
+                10,
+            ),
+        ).toBe(150);
+        const obj = makeObj();
+        const a = new Anim<Obj, string, readonly ["x"]>("a", [
+            scalarChannel("x", [[10, 110]], { weight: 0.5 }),
+        ]);
+        const animator = new Animator<Obj, string>([a], {
+            x: scalarRemainderMixer as never,
+        });
+        animator.play("a");
+        animator.update(obj, 0);
+        expect(obj.x).toBe(60);
+    });
+
+    test("smoothing setter: exponential, frame-rate independent", () => {
+        const mk = () => {
+            const obj = makeObj();
+            const a = new Anim<Obj, string, readonly ["x"]>("a", [
+                scalarChannel("x", [[10, 110]]),
+            ]);
+            const animator = new Animator<Obj, string>([a], {
+                x: smoothingSetterMixer(mixScalar, scalarSetter, 2) as never,
+            });
+            animator.play("a");
+            return { obj, animator };
+        };
+        const one = mk();
+        one.animator.update(one.obj, 1);
+        const many = mk();
+        for (let i = 0; i < 10; i++) many.animator.update(many.obj, 0.1);
+        // 10 + (110-10)*(1-exp(-2)) = 96.46..., same either way
+        expect(one.obj.x).toBeCloseTo(10 + 100 * (1 - Math.exp(-2)), 6);
+        expect(many.obj.x).toBeCloseTo(one.obj.x, 6);
+        // dt=0 holds still
+        const before = one.obj.x;
+        one.animator.update(one.obj, 0);
+        expect(one.obj.x).toBe(before);
     });
 });

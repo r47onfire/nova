@@ -2,13 +2,14 @@ import {
     Vec2,
     Vec2_add,
     Vec2_clone,
+    Vec2_copy,
     Vec2_lerp,
     deepEqual,
     lerpNumber,
 } from "@r47onfire/game-math";
 import { isArray, last } from "lib0/array";
 import { id } from "lib0/function";
-import { max } from "lib0/math";
+import { abs, max } from "lib0/math";
 import { EaseFunc, easings } from "./easings";
 
 /**
@@ -59,7 +60,59 @@ export type SetterMixer<O, K extends keyof O> = (
     values: [value: O[K], weight: number][],
     key: K,
     base: O[K],
+    dt: number,
 ) => void;
+
+/** Mixes weighted values into one value to set. Empty values -> base. */
+export type Mixer<T> = (values: [value: T, weight: number][], base: T) => T;
+/** Stores one value on obj[key], efficiently (Vec2 in place). */
+export type Setter<O, K extends keyof O> = (
+    obj: O,
+    value: O[K],
+    key: K,
+) => void;
+
+/** Compose a Mixer and a Setter into a SetterMixer. */
+export const makeSetterMixer =
+    <O, K extends keyof O>(
+        mixer: Mixer<O[K]>,
+        setter: Setter<O, K>,
+    ): SetterMixer<O, K> =>
+    (obj, values, key, base) =>
+        setter(obj, mixer(values, base), key);
+
+/**
+ * Higher-order SetterMixer: exponential smoothing toward the mixed target.
+ * alpha = 1 - exp(-rate * dt), so convergence is frame-rate independent; the
+ * mixer is used a second time with weights (1-alpha, alpha) for (current,
+ * target). dt <= 0 holds still; first call snaps if current is undefined.
+ * Useful for camera follow, UI, procedural offsets -- anywhere the driven value
+ * should chase rather than jump.
+ */
+export const smoothingSetterMixer =
+    <O, K extends keyof O>(
+        mixer: Mixer<O[K]>,
+        setter: Setter<O, K>,
+        rate: number,
+    ): SetterMixer<O, K> =>
+    (obj, values, key, base, dt) => {
+        const target = mixer(values, base);
+        const current = obj[key];
+        if (current === undefined || dt === undefined)
+            return setter(obj, target, key);
+        const alpha = 1 - Math.exp(-rate * max(0, dt));
+        setter(
+            obj,
+            mixer(
+                [
+                    [current, 1 - alpha],
+                    [target, alpha],
+                ],
+                base,
+            ),
+            key,
+        );
+    };
 
 type AnyAnim<O, N> = Anim<O, N, any>;
 
@@ -212,6 +265,7 @@ export class Animator<O, N> {
                 values as [value: O[typeof key], weight: number][],
                 key,
                 this.#base.get(key) as O[typeof key],
+                dt,
             );
             this.#lastWritten.set(key, cloneValue(object[key]));
         }
@@ -470,92 +524,145 @@ export class AnimChannel<O, N extends keyof O> {
     }
 }
 
-// --- SetterMixer helpers -------------------------------------------------
-// All bundled mixers write `base` when values is empty; and mix the values together
-// by weight (giving equal weight if the weights are all zero).
+// --- Mixer / Setter helpers ----------------------------------------------
+// Bundled mixers write `base` when values is empty, and mix by weight
+// normalized (weights are relative influence); all-zero weights (finished
+// sticky only) get equal weight. The *Remainder variants instead treat
+// weight as absolute influence against the base: total weight < 1 blends
+// the remainder from base -- useful for fade-in/out and partial procedural
+// influence, where normalized mixing would jump to full pose at any weight.
 
-export const scalarMixer: SetterMixer<Record<string, number>, string> = (
-    obj,
-    values,
-    key,
-    base,
-) => {
-    // let total = 0;
-    // let sum = 0;
-    // for (const [value, weight] of values) {
-    //     if (weight <= 0) continue;
-    //     total += weight;
-    //     sum += value * weight;
-    // }
-    // obj[key] =
-    //     total === 0
-    //         ? base
-    //         : total >= 1
-    //           ? sum / total
-    //           : base * (1 - total) + sum;
+const weightsOf = <T>(values: [T, number][]) => {
+    let total = 0;
+    for (const [, w] of values) total += abs(w);
+    return total;
 };
 
-export const vec2Mixer: SetterMixer<Record<string, Vec2>, string> = (
-    obj,
-    values,
-    key,
-    base,
-) => {
-    // let total = 0;
-    // let x = 0;
-    // let y = 0;
-    // for (const [value, weight] of values) {
-    //     if (weight <= 0) continue;
-    //     total += weight;
-    //     x += value.x * weight;
-    //     y += value.y * weight;
-    // }
-    // const out = obj[key]!;
-    // if (total === 0) {
-    //     out.x = base.x;
-    //     out.y = base.y;
-    // } else if (total >= 1) {
-    //     out.x = x / total;
-    //     out.y = y / total;
-    // } else {
-    //     out.x = base.x * (1 - total) + x;
-    //     out.y = base.y * (1 - total) + y;
-    // }
+export const mixScalar: Mixer<number> = (values, base) => {
+    if (!values.length) return base;
+    const total = weightsOf(values);
+    let sum = 0;
+    if (total === 0) {
+        for (const { 0: v } of values) sum += v;
+        return sum / values.length;
+    }
+    for (const { 0: v, 1: w } of values) sum += v * w;
+    return sum / total;
+};
+export const mixScalarRemainder: Mixer<number> = (values, base) => {
+    if (!values.length) return base;
+    const total = weightsOf(values);
+    if (total === 0) return mixScalar(values, base);
+    let sum = 0;
+    for (const { 0: v, 1: w } of values) sum += v * w;
+    return total >= 1 ? sum / total : base * (1 - total) + sum;
 };
 
-export const lastWinsMixer: SetterMixer<Record<string, unknown>, string> = (
-    obj,
-    values,
-    key,
-    base,
-) => {
-    // let result = base;
-    // for (const [value, weight] of values) if (weight > 0) result = value;
-    // obj[key] = result;
+export const mixVec2: Mixer<Vec2> = (values, base) => {
+    if (!values.length) return base;
+    const total = weightsOf(values);
+    let x = 0,
+        y = 0;
+    if (total === 0) {
+        for (const { 0: v } of values) {
+            x += v.x;
+            y += v.y;
+        }
+        return new Vec2(x / values.length, y / values.length);
+    }
+    for (const { 0: v, 1: w } of values) {
+        x += v.x * w;
+        y += v.y * w;
+    }
+    return new Vec2(x / total, y / total);
+};
+export const mixVec2Remainder: Mixer<Vec2> = (values, base) => {
+    if (!values.length) return base;
+    const total = weightsOf(values);
+    if (total === 0 || total >= 1) return mixVec2(values, base);
+    let x = base.x * (1 - total),
+        y = base.y * (1 - total);
+    for (const { 0: v, 1: w } of values) {
+        x += v.x * w;
+        y += v.y * w;
+    }
+    return new Vec2(x, y);
 };
 
-export const defaultMixer: SetterMixer<Record<string, unknown>, string> = (
-    obj,
-    values,
-    key,
-    base,
-) => {
-    // if (typeof base === "number")
-    //     return scalarMixer(
-    //         obj as Record<string, number>,
-    //         values as [number, number][],
-    //         key,
-    //         base,
-    //     );
-    // if (base instanceof Vec2)
-    //     return vec2Mixer(
-    //         obj as Record<string, Vec2>,
-    //         values as [Vec2, number][],
-    //         key,
-    //         base,
-    //     );
-    // return lastWinsMixer(obj, values, key, base);
+/** Discrete values: last nonzero-weight wins; all-zero -> last (equal). */
+export const mixLastWins: Mixer<unknown> = (values, base) => {
+    let result = base;
+    for (const { 0: v, 1: w } of values) if (w !== 0) result = v;
+    if (result === base && values.length && weightsOf(values) === 0)
+        result = last(values)![0];
+    return result;
 };
+
+export const mixDefault: Mixer<unknown> = (values, base) =>
+    typeof base === "number"
+        ? mixScalar(values as [number, number][], base)
+        : base instanceof Vec2
+          ? mixVec2(values as [Vec2, number][], base)
+          : mixLastWins(values, base);
+export const mixDefaultRemainder: Mixer<unknown> = (values, base) =>
+    typeof base === "number"
+        ? mixScalarRemainder(values as [number, number][], base)
+        : base instanceof Vec2
+          ? mixVec2Remainder(values as [Vec2, number][], base)
+          : mixLastWins(values, base);
+
+export const scalarSetter: Setter<Record<string, number>, string> = (
+    obj,
+    v,
+    key,
+) => {
+    obj[key] = v;
+};
+/** Writes components in place, preserving Vec2 identity (body sync). */
+export const vec2Setter: Setter<Record<string, Vec2>, string> = (
+    obj,
+    v,
+    key,
+) => {
+    const out = obj[key]!;
+    if (out) Vec2_copy(v, out);
+    else obj[key] = v;
+};
+export const defaultSetter: Setter<Record<string, unknown>, string> = (
+    obj,
+    v,
+    key,
+) => {
+    if (v instanceof Vec2 && obj[key] instanceof Vec2)
+        vec2Setter(obj as Record<string, Vec2>, v, key);
+    else obj[key] = v;
+};
+
+export const scalarMixer = /* @__PURE__ */ makeSetterMixer(
+    mixScalar,
+    scalarSetter,
+);
+export const scalarRemainderMixer = /* @__PURE__ */ makeSetterMixer(
+    mixScalarRemainder,
+    scalarSetter,
+);
+export const vec2Mixer = /* @__PURE__ */ makeSetterMixer(mixVec2, vec2Setter);
+export const vec2RemainderMixer = /* @__PURE__ */ makeSetterMixer(
+    mixVec2Remainder,
+    vec2Setter,
+);
+export const lastWinsMixer = /* @__PURE__ */ makeSetterMixer(
+    mixLastWins,
+    defaultSetter,
+);
+export const defaultMixer = /* @__PURE__ */ makeSetterMixer(
+    mixDefault,
+    defaultSetter,
+);
+export const defaultRemainderMixer = /* @__PURE__ */ makeSetterMixer(
+    mixDefaultRemainder,
+    defaultSetter,
+);
 
 // --- applyOrigin helpers -------------------------------------------------
 
@@ -570,8 +677,10 @@ export const relativeVec2Add = Vec2_add;
 
 type KeyframeInput<T> = [duration: number, value: T | (() => T)][];
 
-export const equalDurationKeyframes = <T>(values: T[], dt: number): KeyframeInput<T> =>
-    values.map(v => [dt, v]);
+export const equalDurationKeyframes = <T>(
+    values: T[],
+    dt: number,
+): KeyframeInput<T> => values.map((v) => [dt, v]);
 
 /** Scalar channel with linear interpolation. */
 export const scalarChannel = <O, N extends keyof O>(
@@ -603,7 +712,11 @@ export const indexChannel = <O, N extends keyof O>(
 ) =>
     new AnimChannel<O, N>(
         target,
-        keyframes.map(([duration, value]) => ({ duration, value, easing: easings.none })),
+        keyframes.map(([duration, value]) => ({
+            duration,
+            value,
+            easing: easings.none,
+        })),
         { interpolator: id, ...opt },
     );
 
@@ -629,5 +742,4 @@ export const vec2Channel = <O, N extends keyof O>(
 
 // TODO: spherical interpolation.
 
-// TODO: followMotion spline evaluation from KAPLAY (needs spline curve
-// evaluation in game-math first).
+// TODO: followMotion spline evaluation from KAPLAY (needs spline curve evaluation in game-math first).
