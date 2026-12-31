@@ -552,6 +552,14 @@ export class AnimChannel<O, N extends keyof O> {
         return [done, this.applyOrigin(raw, base as O[N])];
     }
 
+    /** Re-roll function keyframes when the loop index changes. */
+    #rollFor(loopIndex: number) {
+        if (loopIndex !== this.#rolledLoop) {
+            this.#rolledLoop = loopIndex;
+            this.#roll();
+        }
+    }
+
     protected getKeyframe(
         t: number,
     ): [
@@ -566,80 +574,62 @@ export class AnimChannel<O, N extends keyof O> {
         if (count === 0 || duration <= 0 || loops <= 0) {
             return [lastKeyframe, lastKeyframe, 0, true];
         }
-        // direction reverse + negative time (negative speed) double-reverses:
-        // progression is forward from the start, finishing at the end.
-        if (t < 0 && direction == "reverse") {
-            const forward = -t;
-            if (loops !== Infinity && forward >= loops * duration)
+        // One scan for all directions: dirMul folds direction into the
+        // evaluation time (pingpong flips it on odd loops), so phase is
+        // always dirMul * t modulo duration. Reverse negative time
+        // (negative speed) double-reverses into forward progression.
+        const loopIndex = floor(t / duration);
+        const doubleReversed = direction === "reverse" && t < 0;
+        const dirMul: 1 | -1 =
+            direction === "reverse" ||
+            (direction === "pingpong" && ((loopIndex % 2) + 2) % 2 === 1)
+                ? -1
+                : 1;
+        // Finite bounds: before the start finishes at the first keyframe
+        // (forward/pingpong), past loops * duration at the last -- in
+        // either time direction for reverse.
+        if (loops !== Infinity) {
+            if (t < 0 && direction !== "reverse") {
+                this.#rollFor(0);
+                return [keyframes[0]!, keyframes[0]!, 0, true];
+            }
+            if (t >= loops * duration) {
+                this.#rollFor(loopIndex);
                 return [lastKeyframe, lastKeyframe, 0, true];
-            const loopIndex = floor(forward / duration);
-            if (loopIndex !== this.#rolledLoop) {
-                this.#rolledLoop = loopIndex;
-                this.#roll();
             }
-            let p = forward - loopIndex * duration;
-            for (let i = 0, j = 1; i < count; i++, j++) {
-                const k = keyframes[i]!;
-                const d = k.duration;
-                if (p < d)
-                    return [
-                        k,
-                        keyframes[j === count ? 0 : j]!,
-                        d === 0 ? 0 : p / d,
-                        false,
-                    ];
-                p -= d;
+            if (direction === "reverse" && -t >= loops * duration) {
+                return [lastKeyframe, lastKeyframe, 0, true];
             }
+        }
+        // Re-roll per loop; double-reversed time counts loops in its
+        // forward progression, so crossing t=0 does not re-roll.
+        this.#rollFor(floor((doubleReversed ? -t : t) / duration));
+        const s = dirMul * t;
+        let p = s - floor(s / duration) * duration;
+        // p == 0 at a mirrored boundary is the last keyframe, held
+        // (reverse start, pingpong turn-around), except double-reversed
+        // progression, which starts at the first keyframe.
+        if (p === 0 && dirMul < 0 && !doubleReversed) {
             return [lastKeyframe, lastKeyframe, 0, false];
         }
-        // Finite loops played in reverse past the start are finished there.
-        if (t < 0 && loops !== Infinity) {
-            if (this.#rolledLoop !== 0) {
-                this.#rolledLoop = 0;
-                this.#roll();
+        // Finite last loop: last segment holds the last keyframe instead
+        // of wrapping to the first (double-reversed always wraps).
+        const holdLast =
+            loops !== Infinity && loopIndex + 1 >= loops && !doubleReversed;
+        for (let i = 0, j = 1; i < count; i++, j++) {
+            const k = keyframes[i]!;
+            const d = k.duration;
+            if (p < d) {
+                return [
+                    k,
+                    keyframes[j === count ? (holdLast ? i : 0) : j]!,
+                    d === 0 ? 0 : p / d,
+                    false,
+                ];
             }
-            return [keyframes[0]!, keyframes[0]!, 0, true];
+            p -= d;
         }
-        // Check how many loops we've made (floor, so negative time wraps
-        // into the last loop instead of clamping at the start).
-        const loopCount = t / duration;
-        const loopIndex = Math.floor(loopCount);
-        if (loopIndex !== this.#rolledLoop) {
-            this.#rolledLoop = loopIndex;
-            this.#roll();
-        }
-        if (loopCount < loops) {
-            // Split looped and actual time; p is in [0, duration).
-            let p = t - loopIndex * duration;
-            // Reverse if needed
-            if (
-                direction == "reverse" ||
-                (direction == "pingpong" && ((loopIndex % 2) + 2) % 2 === 1)
-            )
-                p = duration - p;
-            // p == duration only at the reverse/pingpong start instant:
-            // that is the last keyframe, held.
-            if (p >= duration) {
-                return [lastKeyframe, lastKeyframe, 0, false];
-            }
-            for (let i = 0, j = 1; i < count; i++, j++) {
-                const k = keyframes[i]!;
-                const d = k.duration;
-                if (p < d) {
-                    return [
-                        k,
-                        keyframes[
-                            j === count ? (loopIndex + 1 >= loops ? i : 0) : j
-                        ]!,
-                        d === 0 ? 0 : p / d,
-                        false,
-                    ];
-                }
-                p -= d;
-            }
-            return [lastKeyframe, lastKeyframe, 0, false];
-        }
-        return [lastKeyframe, lastKeyframe, 0, true];
+        return [lastKeyframe, lastKeyframe, 0, false];
     }
 }
 
@@ -832,7 +822,11 @@ export const scalarChannel = <O, N extends keyof O>(
     createChannel<O, N>(
         target,
         keyframes as KeyframeInput<O[N]>,
-        { interpolator: opt.interpolator ?? lerpNumber, ...opt },
+        // Typescript is too stupid to see that O[N] is number via the target constraint.
+        {
+            interpolator: opt.interpolator ?? lerpNumber,
+            ...opt,
+        } as unknown as AnimChannelOpt<O[N]>,
         applyOrigin as never,
     );
 /**
@@ -848,7 +842,11 @@ export const vec2Channel = <O, N extends keyof O>(
     createChannel<O, N>(
         target,
         keyframes as KeyframeInput<O[N]>,
-        { interpolator: opt.interpolator ?? Vec2_lerp, ...opt },
+        // Typescript is too stupid to see that O[N] is Vec2 via the target constraint.
+        {
+            interpolator: opt.interpolator ?? Vec2_lerp,
+            ...opt,
+        } as unknown as AnimChannelOpt<O[N]>,
         applyOrigin as never,
     );
 

@@ -644,4 +644,229 @@ describe("animations", () => {
         animator.update(obj, 0.5); // eval 1.0 -> 0.5 rewinding
         expect(obj.x).toBe(50);
     });
+
+    // Characterization of getKeyframe endpoints, written before simplifying
+    // it to one dirMul path: every direction x loops combination swept over
+    // negative time, loop boundaries, and finite finish. Keyframes are
+    // [1s -> 0, 1s -> 100] (duration 2); value null means "done, value not
+    // asserted" (reverse finite past the double-reversed end returns the
+    // last keyframe without rolling it first).
+    test("getKeyframe endpoints: direction x loops sweep", () => {
+        const times = [
+            -4.5, -4, -3.5, -2.5, -2, -1.5, -0.5, 0, 0.5, 1.5, 2, 2.5, 3.5, 4,
+            4.5,
+        ];
+        // [value, done] per time above.
+        const table: Record<
+            string,
+            Record<string, [number | null, boolean][]>
+        > = {
+            forward: {
+                "1": [
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, false],
+                    [50, false],
+                    [100, false],
+                    [100, true],
+                    [100, true],
+                    [100, true],
+                    [100, true],
+                    [100, true],
+                ],
+                "2": [
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                    [100, false],
+                    [100, true],
+                    [100, true],
+                ],
+                Infinity: [
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                ],
+            },
+            reverse: {
+                "1": [
+                    [null, true],
+                    [null, true],
+                    [null, true],
+                    [null, true],
+                    [null, true],
+                    [50, false],
+                    [50, false],
+                    [100, false],
+                    [100, false],
+                    [50, false],
+                    [100, true],
+                    [100, true],
+                    [100, true],
+                    [100, true],
+                    [100, true],
+                ],
+                "2": [
+                    [null, true],
+                    [null, true],
+                    [50, false],
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [100, false],
+                    [50, false],
+                    [50, false],
+                    [100, false],
+                    [100, false],
+                    [50, false],
+                    [100, true],
+                    [100, true],
+                ],
+                Infinity: [
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [100, false],
+                    [50, false],
+                    [50, false],
+                    [100, false],
+                    [50, false],
+                    [50, false],
+                    [100, false],
+                    [50, false],
+                ],
+            },
+            pingpong: {
+                "1": [
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, false],
+                    [50, false],
+                    [100, false],
+                    [100, true],
+                    [100, true],
+                    [100, true],
+                    [100, true],
+                    [100, true],
+                ],
+                "2": [
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, true],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [100, false],
+                    [100, false],
+                    [50, false],
+                    [100, true],
+                    [100, true],
+                ],
+                Infinity: [
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [100, false],
+                    [50, false],
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                    [50, false],
+                    [100, false],
+                    [50, false],
+                    [50, false],
+                    [0, false],
+                    [50, false],
+                ],
+            },
+        };
+        for (const direction of ["forward", "reverse", "pingpong"] as const) {
+            for (const loops of [1, 2, Infinity]) {
+                const channel = scalarChannel<Obj, "x">(
+                    "x",
+                    [
+                        [1, 0],
+                        [1, 100],
+                    ],
+                    { direction, loops },
+                );
+                const expected = table[direction]![String(loops)]!;
+                for (let i = 0; i < times.length; i++) {
+                    channel.time = times[i]!;
+                    const [done, value] = channel.calc();
+                    const [wantValue, wantDone] = expected[i]!;
+                    expect(done).toBe(wantDone);
+                    if (wantValue !== null) expect(value).toBe(wantValue);
+                }
+            }
+        }
+    });
+
+    test("getKeyframe re-roll counts across seeks and sign flips", () => {
+        // Function keyframes re-roll once per loop-index change, including
+        // seeks; reverse crossing t=0 does not re-roll.
+        const times = [0, 0.5, 1.5, 2, 2.5, 0.5, -0.5, -1.5, -2, -2.5, 0.5];
+        const expectedRolls: Record<string, number[]> = {
+            forward: [1, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6],
+            reverse: [1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5],
+            pingpong: [1, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6],
+        };
+        for (const direction of ["forward", "reverse", "pingpong"] as const) {
+            let rolls = 0;
+            const channel = scalarChannel<Obj, "x">(
+                "x",
+                [
+                    [1, () => ++rolls * 1000],
+                    [1, 100],
+                ],
+                { direction },
+            );
+            for (let i = 0; i < times.length; i++) {
+                channel.time = times[i]!;
+                channel.calc();
+                expect(rolls).toBe(expectedRolls[direction]![i]!);
+            }
+        }
+    });
 });
