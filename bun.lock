@@ -112,7 +112,7 @@
 
     "@r47onfire/backolon": ["@r47onfire/backolon@file:backolon", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math", "@r47onfire/lyra": "file:lyra", "@r47onfire/nebula": "file:nebula", "lib0": "^0.2.121", "sloink": "github:dragoncoder047/sloink" }, "devDependencies": { "@gitlab-org/jsfuzz": "gitlab:gitlab-org/security-products/analyzers/fuzzers/jsfuzz", "@jupyterlab/nbformat": "^4.7.0", "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.5.0", "@types/istanbul-lib-instrument": "^1.7.8", "@types/node": "^26.6.12", "@types/prismjs": "^1.26.6", "@webcoder49/code-input": "^2.10.1", "dompurify": "^3.5.2", "istanbul-lib-instrument": "^6.0.3", "linkedom": "^0.18.15", "marked": "^18.4.5", "marked-alert": "^2.1.2", "marked-footnote": "^1.4.0", "marked-gfm-heading-id": "^4.1.5", "marked-highlight": "^2.2.4", "nodemon": "^3.1.15", "prismjs": "^1.30.0", "typedoc": "^0.28.20", "vanilla": "github:dragoncoder047/vanilla" }, "peerDependencies": { "fflate": "^0.8.4" }, "hasInstallScript": true }],
 
-    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#e0e6b8e", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-e0e6b8e", "sha512-OKhNiuoc8mKxdtZsMqe8gUjrTDBATutszsTAlPPxX8ngcZosVt1c/wTIX7q0NzHDD9OAmaZ/u8uFpghTisP/EA=="],
+    "@r47onfire/game-math": ["@r47onfire/game-math@github:r47onfire/game-math#92e0b39", { "dependencies": { "lib0": "^0.2.121" }, "hasInstallScript": true }, "r47onfire-game-math-92e0b39", "sha512-W/wGkxHZdCxSjm0ypjHM5FGgZyU2gylFGrwsTyavaysghmIJVYda7THGJ/xuaPyHuEE4x2yfuGDnUqP1eZSDsw=="],
 
     "@r47onfire/lyra": ["@r47onfire/lyra@file:backolon/lyra", { "dependencies": { "@r47onfire/game-math": "github:r47onfire/game-math" }, "devDependencies": { "@skillit/typedoc": "^2.0.4", "@types/bun": "^1.5.0", "typedoc": "^0.28.20" }, "hasInstallScript": true }],
 
@@ -222,7 +222,7 @@
 
     "domutils": ["domutils@4.1.2", "", { "dependencies": { "dom-serializer": "^3.2.0", "domelementtype": "^3.0.0", "domhandler": "^6.0.0" } }, "sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg=="],
 
-    "electron-to-chromium": ["electron-to-chromium@1.5.516", "", {}, "sha512-qcVQGedSRCTGwKH73iaJeqt8zolKv69/exvw/V3bQrXvsMdlHtN39bQyXd9VbiqnItnpdrpB4Bod6+YSJHIRXg=="],
+    "electron-to-chromium": ["electron-to-chromium@1.5.517", "", {}, "sha512-xLabu7/GolFWpERFLb/RNIVTAsOEmMfWHcCwFnv0I5yqs9O5FMpMxrmSiceqan+qmqLP9JxM9BLVB0TCzVGAqw=="],
 
     "emoji-regex": ["emoji-regex@7.0.3", "", {}, "sha512-CwBLREIQ7LvYFB0WyRvwhq5N5qPhc6PMjD6bYggFlI5YyDgl+0vxq5VHbMOFqLg7hfWzmu8T5Z1QofhmTIhItA=="],
 

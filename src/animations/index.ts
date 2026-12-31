@@ -1,4 +1,5 @@
 import {
+    PartialBy,
     Vec2,
     Vec2_add,
     Vec2_clone,
@@ -9,7 +10,7 @@ import {
 } from "@r47onfire/game-math";
 import { isArray, last } from "lib0/array";
 import { id } from "lib0/function";
-import { abs, max } from "lib0/math";
+import { abs, floor, max } from "lib0/math";
 import { EaseFunc, easings } from "./easings";
 
 /**
@@ -217,7 +218,11 @@ export class Animator<O, N> {
         >();
         for (const animation of animations) {
             if (shadowed.has(animation.name)) continue;
-            if (animation.state === AnimState.STOPPED) continue;
+            if (
+                animation.state === AnimState.STOPPED &&
+                !(animation.finished && animation.speed < 0)
+            )
+                continue;
             posed.set(
                 animation,
                 animation.update(dt, (key) => this.#base.get(key)),
@@ -236,7 +241,7 @@ export class Animator<O, N> {
                     const r = results[j];
                     if (
                         r &&
-                        r[1] > 0 &&
+                        r[1] !== 0 &&
                         animation.keys.includes(other.keys[j]!)
                     )
                         yields = true;
@@ -259,7 +264,7 @@ export class Animator<O, N> {
         this.#drivenLastUpdate.clear();
         for (const key of keys) {
             const values = byKey.get(key)!;
-            if (values.some((v) => v[1] > 0)) this.#drivenLastUpdate.add(key);
+            if (values.some((v) => v[1] !== 0)) this.#drivenLastUpdate.add(key);
             (this.setters[key] ?? this.defaultSetter)(
                 object,
                 values as [value: O[typeof key], weight: number][],
@@ -280,6 +285,15 @@ const cloneValue = <T>(value: T): T => {
 
 export interface AnimOpt<N> {
     sticky?: boolean;
+    /**
+     * Playback speed multiplier. Composes with each channel's speed. 0 freezes
+     * in place while still RUNNING (distinct from PAUSED). Negative plays in
+     * reverse: time runs backwards through the poses; infinite loops wrap,
+     * finite loops finish at the start.
+     *
+     * @default 1
+     */
+    speed?: number;
     shadows?: N[];
     stops?: N[];
 }
@@ -298,7 +312,17 @@ export class Anim<
 > {
     time = 0;
     state = AnimState.STOPPED;
+    /**
+     * See {@link AnimOpt.speed}. Mutable mid-flight without a pose jump (time
+     * accumulates dt * speed).
+     */
+    speed: number;
     sticky: boolean;
+    #finished = false;
+    /** Finished a finite run; negative speed rewinds it. */
+    get finished() {
+        return this.#finished;
+    }
     shadows: N[];
     stops: N[];
     /** Keys this animation could drive; parallel to channels and results. */
@@ -310,6 +334,7 @@ export class Anim<
         } = [] as never,
         public opt: AnimOpt<N> = {},
     ) {
+        this.speed = opt.speed ?? 1;
         this.sticky = opt.sticky ?? false;
         this.shadows = opt.shadows ?? [];
         this.stops = opt.stops ?? [];
@@ -317,12 +342,14 @@ export class Anim<
     }
     play() {
         this.state = AnimState.RUNNING;
+        this.#finished = false;
         this.time = 0;
         for (const channel of this.channels as AnimChannel<O, keyof O>[])
             channel.reset();
     }
     stop() {
         this.state = AnimState.STOPPED;
+        this.#finished = false;
     }
     pause() {
         if (this.state === AnimState.RUNNING) this.state = AnimState.PAUSED;
@@ -340,16 +367,26 @@ export class Anim<
         baseOf: (key: keyof O) => O[keyof O] | undefined = () => undefined,
     ): ([value: O[keyof O], weight: number] | undefined)[] {
         const channels = this.channels as AnimChannel<O, keyof O>[];
+        // A finished finite animation rewound by negative speed resumes.
+        if (this.#finished && this.speed < 0 && dt > 0)
+            this.state = AnimState.RUNNING;
         if (this.state === AnimState.STOPPED)
             return channels.map(() => undefined);
-        if (this.state === AnimState.RUNNING) this.time += dt;
-        const t = this.time;
+        // NaN dt/speed must not poison the single clock permanently.
+        if (
+            this.state === AnimState.RUNNING &&
+            Number.isFinite(dt) &&
+            Number.isFinite(this.speed)
+        )
+            this.time += dt * this.speed;
         const out: ([value: O[keyof O], weight: number] | undefined)[] = [];
         let done = channels.length > 0;
         for (let i = 0; i < channels.length; i++) {
             const channel = channels[i]!;
+            // Single Anim clock; channel evaluates at
+            // timeOrigin + time * channel.speed (see AnimChannelOpt.speed).
+            channel.time = this.time;
             const { 0: channelDone, 1: value } = channel.calc(
-                t,
                 baseOf(channel.target),
             );
             done &&= channelDone;
@@ -358,8 +395,10 @@ export class Anim<
         if (done) {
             if (!this.sticky) {
                 this.stop();
+                this.#finished = true;
                 return channels.map(() => undefined);
             }
+            this.#finished = true;
             // Sticky: hold the end pose at full weight until stopped,
             // shadowed, or another live animation drives the same key
             // (Animator stops it then).
@@ -394,6 +433,18 @@ export interface AnimChannelOpt<T> {
     /** Easings for the given keys, if omitted, easing is used. */
     easings?: EaseFunc[];
     weight?: number;
+    /**
+     * Per-channel speed multiplier, composing with the {@link Anim}'s speed.
+     * Negative reverses this channel only. There is one Anim clock; the channel
+     * is evaluated at timeOrigin + animTime * speed. Changing speed mid-flight
+     * recalculates {@link timeOrigin} from the last seen anim time so the pose
+     * does not jump.
+     *
+     * @default 1
+     */
+    speed?: number;
+    /** Initial evaluation-time offset; see {@link speed}. Default 0. */
+    timeOrigin?: number;
 }
 
 export interface Keyframe<T> {
@@ -419,7 +470,30 @@ export class AnimChannel<O, N extends keyof O> {
     /** TOTAL duration, computed from keyframes. */
     duration!: number;
     weight: number;
-    #rolledLoop = -1;
+    #speed: number;
+    /**
+     * Evaluation-time offset: evalTime = timeOrigin + animTime * speed.
+     * Adjusted by the speed setter to keep evalTime continuous.
+     */
+    timeOrigin: number;
+    /**
+     * Time used in {@link calc()}. {@link Anim} changes this to advance the
+     * animation. (Changing it manually has no effect if this channel is added
+     * to an Anim, since Anim will just overwrite it.)
+     */
+    time = 0;
+    /** Speed multiplier; see {@link AnimChannelOpt.speed}. */
+    get speed() {
+        return this.#speed;
+    }
+    set speed(newSpeed: number) {
+        const old = Number.isFinite(this.#speed) ? this.#speed : 0;
+        const next = Number.isFinite(newSpeed) ? newSpeed : 0;
+        // Keep evalTime continuous at the last seen anim time.
+        this.timeOrigin -= this.time * (next - old);
+        this.#speed = newSpeed;
+    }
+    #rolledLoop = NaN; // NaN: no loop rolled yet (loop -1 is real, reverse)
     constructor(
         public target: N,
         public keyframes: Keyframe<O[N]>[],
@@ -435,6 +509,8 @@ export class AnimChannel<O, N extends keyof O> {
         this.loops = opt.loops ?? Infinity;
         this.interpolator = opt.interpolator;
         this.weight = opt.weight ?? 1;
+        this.#speed = opt.speed ?? 1;
+        this.timeOrigin = opt.timeOrigin ?? 0;
         this.calcTables();
         this.reset();
     }
@@ -451,7 +527,10 @@ export class AnimChannel<O, N extends keyof O> {
     /** Re-roll function-valued keyframes; called on play and loop wrap. */
     reset() {
         // Rolled lazily by the next calc(), so play()+update(0) rolls once.
-        this.#rolledLoop = -1;
+        this.#rolledLoop = NaN;
+        this.time = 0;
+        // Note: timeOrigin is not reset here; play() seeks anim time to 0,
+        // and a nonzero origin is an intentional phase offset.
     }
     #roll() {
         for (const k of this.keyframes)
@@ -461,8 +540,13 @@ export class AnimChannel<O, N extends keyof O> {
                     : (k.value as O[N]);
     }
 
-    calc(t: number, base?: O[N]): [done: boolean, value: O[N]] {
-        const { 0: k1, 1: k2, 2: rt, 3: done } = this.getKeyframe(t);
+    calc(base?: O[N]): [done: boolean, value: O[N]] {
+        const {
+            0: k1,
+            1: k2,
+            2: rt,
+            3: done,
+        } = this.getKeyframe(this.timeOrigin + this.time * this.#speed);
         const e = k1.easing ?? id;
         const raw = rt === 0 ? k1.x! : this.interpolator(k1.x!, k2.x!, e(rt));
         return [done, this.applyOrigin(raw, base as O[N])];
@@ -482,20 +566,55 @@ export class AnimChannel<O, N extends keyof O> {
         if (count === 0 || duration <= 0 || loops <= 0) {
             return [lastKeyframe, lastKeyframe, 0, true];
         }
-        // Check how many loops we've made
-        const loopCount = max(0, t) / duration;
-        const loopIndex = Math.trunc(loopCount);
+        // direction reverse + negative time (negative speed) double-reverses:
+        // progression is forward from the start, finishing at the end.
+        if (t < 0 && direction == "reverse") {
+            const forward = -t;
+            if (loops !== Infinity && forward >= loops * duration)
+                return [lastKeyframe, lastKeyframe, 0, true];
+            const loopIndex = floor(forward / duration);
+            if (loopIndex !== this.#rolledLoop) {
+                this.#rolledLoop = loopIndex;
+                this.#roll();
+            }
+            let p = forward - loopIndex * duration;
+            for (let i = 0, j = 1; i < count; i++, j++) {
+                const k = keyframes[i]!;
+                const d = k.duration;
+                if (p < d)
+                    return [
+                        k,
+                        keyframes[j === count ? 0 : j]!,
+                        d === 0 ? 0 : p / d,
+                        false,
+                    ];
+                p -= d;
+            }
+            return [lastKeyframe, lastKeyframe, 0, false];
+        }
+        // Finite loops played in reverse past the start are finished there.
+        if (t < 0 && loops !== Infinity) {
+            if (this.#rolledLoop !== 0) {
+                this.#rolledLoop = 0;
+                this.#roll();
+            }
+            return [keyframes[0]!, keyframes[0]!, 0, true];
+        }
+        // Check how many loops we've made (floor, so negative time wraps
+        // into the last loop instead of clamping at the start).
+        const loopCount = t / duration;
+        const loopIndex = Math.floor(loopCount);
         if (loopIndex !== this.#rolledLoop) {
             this.#rolledLoop = loopIndex;
             this.#roll();
         }
         if (loopCount < loops) {
-            // Split looped and actual time
-            let p = max(0, t) - loopIndex * duration;
+            // Split looped and actual time; p is in [0, duration).
+            let p = t - loopIndex * duration;
             // Reverse if needed
             if (
                 direction == "reverse" ||
-                (direction == "pingpong" && loopIndex % 2 === 1)
+                (direction == "pingpong" && ((loopIndex % 2) + 2) % 2 === 1)
             )
                 p = duration - p;
             // p == duration only at the reverse/pingpong start instant:
@@ -682,27 +801,56 @@ export const equalDurationKeyframes = <T>(
     dt: number,
 ): KeyframeInput<T> => values.map((v) => [dt, v]);
 
-/** Scalar channel with linear interpolation. */
-export const scalarChannel = <O, N extends keyof O>(
-    target: N & (O[N] extends number ? N : never),
-    keyframes: KeyframeInput<number>,
-    opt: Omit<AnimChannelOpt<number>, "interpolator"> &
-        Partial<Pick<AnimChannelOpt<number>, "interpolator">> = {},
-    applyOrigin?: (relative: number, base: number) => number,
+/**
+ * Channel with a caller-supplied interpolation function: pass lerpNumbers,
+ * lerpAngles (shortest arc, degrees), Vec2_lerp, Vec2_spherical_lerp, or any
+ * (a, b, t) => value.
+ */
+export const createChannel = <O, N extends keyof O>(
+    target: N,
+    keyframes: KeyframeInput<O[N]>,
+    opt: AnimChannelOpt<O[N]>,
+    applyOrigin?: (relative: O[N], base: O[N]) => O[N],
 ) =>
     new AnimChannel<O, N>(
         target,
-        keyframes.map(
-            ([duration, value]) => ({ duration, value }) as Keyframe<O[N]>,
-        ),
-        {
-            interpolator: lerpNumber,
-            ...opt,
-        },
-        applyOrigin as never,
+        keyframes.map(([duration, value]) => ({ duration, value })),
+        opt,
+        applyOrigin,
     );
 
-// TODO: angle channel.
+/**
+ * {@link customLerpChannel} but defaults to {@link lerpNumber} for linear
+ * interpolation of numbers.
+ */
+export const scalarChannel = <O, N extends keyof O>(
+    target: N & (O[N] extends number ? N : never),
+    keyframes: KeyframeInput<number>,
+    opt: PartialBy<AnimChannelOpt<number>, "interpolator"> = {},
+    applyOrigin?: (relative: number, base: number) => number,
+) =>
+    createChannel<O, N>(
+        target,
+        keyframes as KeyframeInput<O[N]>,
+        { interpolator: opt.interpolator ?? lerpNumber, ...opt },
+        applyOrigin as never,
+    );
+/**
+ * Vec2 channel, componentwise lerp by default (pass Vec2_spherical_lerp to
+ * turn).
+ */
+export const vec2Channel = <O, N extends keyof O>(
+    target: N & (O[N] extends Vec2 ? N : never),
+    keyframes: KeyframeInput<Vec2>,
+    opt: PartialBy<AnimChannelOpt<Vec2>, "interpolator"> = {},
+    applyOrigin?: (relative: Vec2, base: Vec2) => Vec2,
+) =>
+    createChannel<O, N>(
+        target,
+        keyframes as KeyframeInput<O[N]>,
+        { interpolator: opt.interpolator ?? Vec2_lerp, ...opt },
+        applyOrigin as never,
+    );
 
 /** Discrete/index channel: holds each keyframe, no interpolation. */
 export const indexChannel = <O, N extends keyof O>(
@@ -717,29 +865,7 @@ export const indexChannel = <O, N extends keyof O>(
             value,
             easing: easings.none,
         })),
-        { interpolator: id, ...opt },
+        { ...opt, interpolator: id },
     );
-
-/** Vec2 channel with componentwise linear interpolation. */
-export const vec2Channel = <O, N extends keyof O>(
-    target: N & (O[N] extends Vec2 ? N : never),
-    keyframes: KeyframeInput<Vec2>,
-    opt: Omit<AnimChannelOpt<Vec2>, "interpolator"> &
-        Partial<Pick<AnimChannelOpt<Vec2>, "interpolator">> = {},
-    applyOrigin?: (relative: Vec2, base: Vec2) => Vec2,
-) =>
-    new AnimChannel<O, N>(
-        target,
-        keyframes.map(
-            ([duration, value]) => ({ duration, value }) as Keyframe<O[N]>,
-        ),
-        {
-            interpolator: Vec2_lerp,
-            ...opt,
-        } as unknown as AnimChannelOpt<O[N]>,
-        applyOrigin as never,
-    );
-
-// TODO: spherical interpolation.
 
 // TODO: followMotion spline evaluation from KAPLAY (needs spline curve evaluation in game-math first).

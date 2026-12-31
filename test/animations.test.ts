@@ -1,22 +1,36 @@
+import {
+    Degrees,
+    lerpAngle,
+    lerpNumber,
+    Vec2,
+    Vec2_lerp,
+    Vec2_spherical_lerp,
+} from "@r47onfire/game-math";
 import { describe, expect, test } from "bun:test";
-import { Vec2 } from "@r47onfire/game-math";
 import {
     Anim,
     Animator,
+    AnimState,
+    createChannel,
     indexChannel,
-    relativeAdd,
-    scalarChannel,
-    vec2Channel,
-    relativeVec2Add,
     mixScalar,
     mixScalarRemainder,
+    relativeAdd,
+    relativeVec2Add,
+    scalarChannel,
     scalarRemainderMixer,
-    smoothingSetterMixer,
     scalarSetter,
+    smoothingSetterMixer,
+    vec2Channel,
 } from "../src/animations/index";
 
-type Obj = { x: number; frame: number; pos: Vec2 };
-const makeObj = (): Obj => ({ x: 10, frame: 0, pos: new Vec2(100, 50) });
+type Obj = { x: number; angle: Degrees; frame: number; pos: Vec2 };
+const makeObj = (): Obj => ({
+    x: 10,
+    angle: 10 as Degrees,
+    frame: 0,
+    pos: new Vec2(100, 50),
+});
 
 describe("animations", () => {
     test("parallel array: keys known while stopped, results align", () => {
@@ -328,5 +342,306 @@ describe("animations", () => {
         const before = one.obj.x;
         one.animator.update(one.obj, 0);
         expect(one.obj.x).toBe(before);
+    });
+
+    test("speed multipliers: anim and channel compose, no jump on change", () => {
+        const obj = makeObj();
+        const a = new Anim<Obj, string, readonly ["x"]>(
+            "a",
+            [
+                scalarChannel(
+                    "x",
+                    [
+                        [1, 0],
+                        [1, 100],
+                    ],
+                    { speed: 2 },
+                ),
+            ],
+            { speed: 3 },
+        );
+        const animator = new Animator<Obj, string>([a]);
+        animator.play("a");
+        animator.update(obj, 0.25); // time = 0.25*3 = 0.75, channel evaluated at 0.75*2 = 1.5 -> halfway 0..100? segment2
+        expect(obj.x).toBe(50);
+        // Changing speed mid-flight does not jump the pose.
+        a.speed = 1;
+        animator.update(obj, 0);
+        expect(obj.x).toBe(50);
+        animator.update(obj, 0.25); // time = 1.0, channel evaluated at 2.0 -> wraps to 0
+        expect(obj.x).toBe(0);
+    });
+
+    test("negative speed reverses; infinite wraps, finite finishes at start", () => {
+        const obj = makeObj();
+        const a = new Anim<Obj, string, readonly ["x"]>(
+            "a",
+            [
+                scalarChannel("x", [
+                    [1, 0],
+                    [1, 100],
+                ]),
+            ],
+            { speed: -1 },
+        );
+        const animator = new Animator<Obj, string>([a]);
+        animator.play("a");
+        animator.update(obj, 0.5); // t=-0.5 wraps to p=1.5
+        expect(obj.x).toBe(50);
+        animator.update(obj, 0.5); // t=-1 wraps to p=1
+        expect(obj.x).toBe(100);
+
+        const finite = new Anim<Obj, string, readonly ["x"]>(
+            "f",
+            [
+                scalarChannel(
+                    "x",
+                    [
+                        [1, 0],
+                        [1, 100],
+                    ],
+                    { loops: 1 },
+                ),
+            ],
+            { speed: -1 },
+        );
+        obj.x = 10;
+        const animator2 = new Animator<Obj, string>([finite]);
+        animator2.play("f");
+        animator2.update(obj, 0.5); // reverse past start: done, base restored
+        expect(finite.state).toBe(AnimState.STOPPED);
+        expect(obj.x).toBe(10);
+    });
+
+    test("pause preserves speed (PAUSED is not speed 0)", () => {
+        const obj = makeObj();
+        const a = new Anim<Obj, string, readonly ["x"]>(
+            "a",
+            [
+                scalarChannel("x", [
+                    [1, 0],
+                    [1, 100],
+                ]),
+            ],
+            { speed: 2 },
+        );
+        const animator = new Animator<Obj, string>([a]);
+        animator.play("a");
+        animator.update(obj, 0.25); // t=0.5
+        expect(obj.x).toBe(50);
+        animator.pause("a");
+        expect(a.state).toBe(AnimState.PAUSED);
+        animator.update(obj, 10);
+        expect(obj.x).toBe(50);
+        expect(a.speed).toBe(2);
+        animator.unpause("a");
+        animator.update(obj, 0.25); // t=1.0 at speed 2, not speed 1
+        expect(obj.x).toBe(100);
+        // Speed 0 freezes but stays RUNNING, distinct from PAUSED.
+        a.speed = 0;
+        animator.update(obj, 10);
+        expect(a.state).toBe(AnimState.RUNNING);
+        expect(obj.x).toBe(100);
+    });
+
+    test("negative weights: denominator is sum of absolute values", () => {
+        // (100*1 + 0*(-0.5)) / (|1|+|-0.5|) = 66.67: negative weight
+        // subtracts influence instead of flipping the denominator sign.
+        expect(
+            mixScalar(
+                [
+                    [100, 1],
+                    [0, -0.5],
+                ],
+                10,
+            ),
+        ).toBeCloseTo(200 / 3, 6);
+        expect(mixScalar([[100, -1]], 10)).toBe(-100);
+        const obj = makeObj();
+        const a = new Anim<Obj, string, readonly ["x"]>("a", [
+            scalarChannel("x", [[10, 100]], { weight: -1 }),
+        ]);
+        const animator = new Animator<Obj, string>([a]);
+        animator.play("a");
+        animator.update(obj, 0);
+        expect(obj.x).toBe(-100); // driven, not treated as idle
+        animator.stopAll();
+        animator.update(obj, 0);
+        expect(obj.x).toBe(10);
+    });
+
+    test("customLerpChannel: numbers, angles shortest arc, vec2 lerp/slerp", () => {
+        const obj = makeObj();
+        const ang = new Anim<Obj, string, readonly ["angle"]>("ang", [
+            createChannel(
+                "angle",
+                [
+                    [1, 350 as Degrees],
+                    [1, 10 as Degrees],
+                ],
+                {
+                    interpolator: lerpAngle,
+                    loops: 1,
+                },
+            ),
+        ]);
+        const animator = new Animator<Obj, string>([ang]);
+        animator.play("ang");
+        animator.update(obj, 0.5); // 350 -> 10 shortest arc passes 0, not 180
+        expect(Math.abs(obj.angle)).toBeLessThan(1e-9);
+
+        const num = new Anim<Obj, string, readonly ["x"]>("num", [
+            createChannel(
+                "x",
+                [
+                    [1, 0],
+                    [1, 100],
+                ],
+                { interpolator: lerpNumber },
+            ),
+        ]);
+        const animator2 = new Animator<Obj, string>([num]);
+        animator2.play("num");
+        animator2.update(obj, 0.25);
+        expect(obj.x).toBe(25);
+
+        // Slerp turns: (1,0) -> (0,1) halfway is diagonal at unit length,
+        // where componentwise lerp would shrink to length sqrt(0.5).
+        const half = Vec2_spherical_lerp(new Vec2(1, 0), new Vec2(0, 1), 0.5);
+        expect(Math.hypot(half.x, half.y)).toBeCloseTo(1, 6);
+        expect(half.x).toBeCloseTo(half.y, 6);
+        const lerped = Vec2_lerp(new Vec2(1, 0), new Vec2(0, 1), 0.5);
+        expect(Math.hypot(lerped.x, lerped.y)).toBeCloseTo(Math.SQRT1_2, 6);
+        const posAnim = new Anim<Obj, string, readonly ["pos"]>("p", [
+            createChannel(
+                "pos",
+                [
+                    [1, new Vec2(1, 0)],
+                    [1, new Vec2(0, 1)],
+                ],
+                { interpolator: Vec2_spherical_lerp },
+            ),
+        ]);
+        const animator3 = new Animator<Obj, string>([posAnim]);
+        animator3.play("p");
+        animator3.update(obj, 0.5);
+        expect(Math.hypot(obj.pos.x, obj.pos.y)).toBeCloseTo(1, 6);
+    });
+
+    test("single clock: seeking anim.time works, channel speed scales eval", () => {
+        const obj = makeObj();
+        const a = new Anim<Obj, string, readonly ["x"]>("a", [
+            scalarChannel(
+                "x",
+                [
+                    [1, 0],
+                    [1, 100],
+                ],
+                { speed: 2 },
+            ),
+        ]);
+        const animator = new Animator<Obj, string>([a]);
+        animator.play("a");
+        a.time = 0.25; // seek: channel evaluated at 0.5
+        animator.update(obj, 0);
+        expect(obj.x).toBe(50);
+    });
+
+    test("finished finite rewinds when speed flips negative", () => {
+        const obj = makeObj();
+        const a = new Anim<Obj, string, readonly ["x"]>("a", [
+            scalarChannel(
+                "x",
+                [
+                    [1, 0],
+                    [1, 100],
+                ],
+                { loops: 1 },
+            ),
+        ]);
+        const animator = new Animator<Obj, string>([a]);
+        animator.play("a");
+        animator.update(obj, 2.5);
+        expect(a.state).toBe(AnimState.STOPPED);
+        expect(obj.x).toBe(10); // base restored
+        a.speed = -1;
+        animator.update(obj, 0.5); // time 2.5 -> 2.0... still past end? seek back
+        a.time = 1.5;
+        animator.update(obj, 0.5); // time 1.0, rewinding through poses
+        expect(a.state).toBe(AnimState.RUNNING);
+        expect(obj.x).toBe(100);
+    });
+
+    test("reverse direction + negative speed double-reverses", () => {
+        const obj = makeObj();
+        const a = new Anim<Obj, string, readonly ["x"]>(
+            "a",
+            [
+                scalarChannel(
+                    "x",
+                    [
+                        [1, 0],
+                        [1, 100],
+                    ],
+                    { direction: "reverse", loops: 1 },
+                ),
+            ],
+            { speed: -1 },
+        );
+        const animator = new Animator<Obj, string>([a]);
+        animator.play("a");
+        animator.update(obj, 0.5); // forward progression 0.5
+        expect(obj.x).toBe(50);
+        animator.update(obj, 2); // past end: done, base
+        expect(obj.x).toBe(10);
+    });
+
+    test("NaN dt/speed do not poison the clock", () => {
+        const obj = makeObj();
+        const a = new Anim<Obj, string, readonly ["x"]>("a", [
+            scalarChannel("x", [
+                [1, 0],
+                [1, 100],
+            ]),
+        ]);
+        const animator = new Animator<Obj, string>([a]);
+        animator.play("a");
+        animator.update(obj, 0.5);
+        expect(obj.x).toBe(50);
+        animator.update(obj, NaN);
+        expect(obj.x).toBe(50);
+        a.speed = NaN;
+        animator.update(obj, 0.5);
+        expect(obj.x).toBe(50);
+        a.speed = 1;
+        animator.update(obj, 0.5);
+        expect(obj.x).toBe(100);
+    });
+
+    test("channel speed change is continuous via timeOrigin", () => {
+        const obj = makeObj();
+        const channel = scalarChannel<Obj, "x">(
+            "x",
+            [
+                [1, 0],
+                [1, 100],
+            ],
+            { speed: 2 },
+        );
+        const a = new Anim<Obj, string, readonly ["x"]>("a", [channel]);
+        const animator = new Animator<Obj, string>([a]);
+        animator.play("a");
+        animator.update(obj, 0.25); // eval 0.5
+        expect(obj.x).toBe(50);
+        channel.speed = 0.5; // origin recalculated: eval stays 0.5
+        animator.update(obj, 0);
+        expect(obj.x).toBe(50);
+        animator.update(obj, 1); // anim t=1.25, eval=0.375+0.625=1.0
+        expect(obj.x).toBe(100);
+        channel.speed = -1;
+        animator.update(obj, 0);
+        expect(obj.x).toBe(100);
+        animator.update(obj, 0.5); // eval 1.0 -> 0.5 rewinding
+        expect(obj.x).toBe(50);
     });
 });
